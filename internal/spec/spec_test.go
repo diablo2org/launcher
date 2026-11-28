@@ -339,9 +339,23 @@ func TestBaseFilesRules(t *testing.T) {
 		"base archive": `{"path":"d2data.mpq","sha256":"631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"}`,
 		"subfolder":    `{"path":"data/x.txt","sha256":"631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"}`,
 		"bad hash":     `{"path":"Game.exe","sha256":"abc"}`,
+		"reserved":     `{"path":"CON","sha256":"631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"}`,
+		"trailing dot": `{"path":"Game.exe.","sha256":"631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"}`,
 	} {
 		if _, err := ParseProfile([]byte(fmt.Sprintf(good, files))); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
+	}
+}
+
+func TestManifestMustNotShipBaseFiles(t *testing.T) {
+	p := &Profile{ID: "hf", Hosts: []string{"files.example.com"}, Game: Game{BaseFiles: []BaseFile{{Path: "Game.exe", SHA256: "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"}}}}
+	file := `{"path":"%s","size":1,"sha256":"631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf","urls":["https://files.example.com/x"]}`
+	doc := `{"schema":1,"server":"hf","version":"1","files":[%s]}`
+	if _, err := ParseManifest([]byte(fmt.Sprintf(doc, fmt.Sprintf(file, "game.EXE"))), p); err == nil {
+		t.Error("a manifest shipping a base file (other case) was accepted")
+	}
+	if _, err := ParseManifest([]byte(fmt.Sprintf(doc, fmt.Sprintf(file, "dbghelp.dll"))), p); err != nil {
+		t.Errorf("a disjoint manifest: %v", err)
 	}
 }

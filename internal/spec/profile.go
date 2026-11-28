@@ -2,6 +2,7 @@ package spec
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 
 	"github.com/diablo2org/launcher/internal/paths"
@@ -256,6 +257,10 @@ func (p *Profile) check() error {
 	}
 	seenBase := map[string]bool{}
 	for _, f := range p.Game.BaseFiles {
+		if err := paths.Check(f.Path); err != nil {
+			problems.add("game.baseFiles: %v", err)
+			continue
+		}
 		name := strings.ToLower(f.Path)
 		if seenBase[name] {
 			problems.add("game.baseFiles: %s is listed twice", f.Path)
@@ -269,6 +274,11 @@ func (p *Profile) check() error {
 		// The login service gets the player's refresh token, so it is held
 		// to the same hosts as every download.
 		urls["auth.url"] = p.Auth.URL
+		// The relay gets each box's tunnel token, so it too must be a host
+		// the profile declares.
+		if p.Auth.Tunnel != "" && !allowedWSS(p.Auth.Tunnel, p.Hosts) {
+			problems.add("auth.tunnel: %s is not wss:// on one of the profile's hosts", p.Auth.Tunnel)
+		}
 		if p.Launch.SetsGateways() {
 			problems.add("auth: a server with its own login sets the realm itself, so launch.setGateways must be false")
 		}
@@ -423,6 +433,20 @@ func baseArchive(name string) bool {
 	case "d2char.mpq", "d2data.mpq", "d2exp.mpq", "d2music.mpq", "d2sfx.mpq",
 		"d2speech.mpq", "d2video.mpq", "d2xmusic.mpq", "d2xtalk.mpq", "d2xvideo.mpq":
 		return true
+	}
+	return false
+}
+
+// allowedWSS reports whether rawURL is wss on one of hosts.
+func allowedWSS(rawURL string, hosts []string) bool {
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Scheme != "wss" || u.User != nil {
+		return false
+	}
+	for _, h := range hosts {
+		if strings.EqualFold(u.Hostname(), h) {
+			return true
+		}
 	}
 	return false
 }

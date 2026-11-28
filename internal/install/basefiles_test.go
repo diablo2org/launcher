@@ -58,3 +58,53 @@ func TestPlaceBaseFiles(t *testing.T) {
 		t.Errorf("missing err = %v", err)
 	}
 }
+
+func TestPlaceBaseFilesReplacesOddNames(t *testing.T) {
+	base := t.TempDir()
+	server := filepath.Join(base, "hf")
+	os.MkdirAll(server, 0o755)
+	os.WriteFile(filepath.Join(base, "Game.exe"), []byte("game 1.14d"), 0o644)
+	files := []spec.BaseFile{{Path: "Game.exe", SHA256: sum("game 1.14d")}}
+
+	// A symlink, even one to a file with the right content, is replaced by
+	// a real file.
+	elsewhere := filepath.Join(t.TempDir(), "Game.exe")
+	os.WriteFile(elsewhere, []byte("game 1.14d"), 0o644)
+	if err := os.Symlink(elsewhere, filepath.Join(server, "Game.exe")); err != nil {
+		t.Skip("no symlinks here:", err)
+	}
+	if err := PlaceBaseFiles(base, server, files); err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Lstat(filepath.Join(server, "Game.exe")); err != nil || !fi.Mode().IsRegular() {
+		t.Errorf("Game.exe after placing: %v, %v", fi, err)
+	}
+
+	// Already in place: nothing to do.
+	if todo, err := BaseFilesToPlace(base, server, files); err != nil || len(todo) != 0 {
+		t.Errorf("to place = %v, %v", todo, err)
+	}
+	os.Remove(filepath.Join(server, "Game.exe"))
+	if todo, _ := BaseFilesToPlace(base, server, files); len(todo) != 1 {
+		t.Errorf("to place after removal = %v", todo)
+	}
+
+	// Another version in the install can't be fixed by an update.
+	os.WriteFile(filepath.Join(base, "Game.exe"), []byte("game 1.13c"), 0o644)
+	var be *BaseFileError
+	if _, err := BaseFilesToPlace(base, server, files); !errors.As(err, &be) {
+		t.Errorf("wrong version err = %v", err)
+	}
+}
+
+func TestBaseFileOtherErrorsKeepTheName(t *testing.T) {
+	// A base folder that can't be read isn't reported as the file missing.
+	_, err := BaseFilesToPlace(filepath.Join(t.TempDir(), "gone"), t.TempDir(), []spec.BaseFile{{Path: "Game.exe", SHA256: sum("x")}})
+	var be *BaseFileError
+	if errors.As(err, &be) && !be.Missing {
+		t.Errorf("err = %v", err)
+	}
+	if err == nil {
+		t.Error("no error for an unreadable base")
+	}
+}

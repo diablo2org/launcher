@@ -887,6 +887,10 @@ func (m *Manager) plan(ctx context.Context, id string) (*spec.Profile, []layer, 
 	for k := range custom {
 		keep[k] = true
 	}
+	// Base files are placed from the player's install, never removed.
+	for _, f := range p.Game.BaseFiles {
+		keep[paths.Key(f.Path)] = true
+	}
 
 	cache := m.hashCache(id)
 
@@ -965,10 +969,18 @@ func (m *Manager) Status(ctx context.Context, id string) Status {
 	dir, _ := m.serverDir(id)
 	_, exeErr := os.Stat(filepath.Join(dir, filepath.FromSlash(p.Launch.ExePath())))
 
+	// Files taken from the player's install: one it lacks or has another
+	// version of is an error no update can fix; one not placed yet is an
+	// update.
+	baseTodo, err := install.BaseFilesToPlace(m.Base(), dir, p.Game.BaseFiles)
+	if err != nil {
+		return Status{Installed: exeErr == nil, Error: err.Error()}
+	}
+
 	return Status{
 		Installed:   exeErr == nil,
-		UpToDate:    len(update.Actions) == 0 && len(removal.Actions) == 0,
-		UpdateFiles: len(update.Actions) + len(removal.Actions),
+		UpToDate:    len(update.Actions) == 0 && len(removal.Actions) == 0 && len(baseTodo) == 0,
+		UpdateFiles: len(update.Actions) + len(removal.Actions) + len(baseTodo),
 		UpdateBytes: update.Bytes,
 	}
 }

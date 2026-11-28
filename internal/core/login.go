@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/diablo2org/launcher/internal/auth"
 	"github.com/diablo2org/launcher/internal/spec"
@@ -25,9 +26,19 @@ type Login struct {
 	Name string `json:"name"`
 }
 
+// refreshTimeout bounds each ticket request, body included, even when the
+// caller's context has no deadline.
+const refreshTimeout = 30 * time.Second
+
+// sameService reports whether l was issued by the profile's login service.
+// A login saved without one is not trusted with another service.
+func sameService(p *spec.Profile, l *store.Login) bool {
+	return l != nil && p.Auth != nil && l.Service != "" && l.Service == p.Auth.URL
+}
+
 func loginOf(p *spec.Profile, l *store.Login) Login {
 	out := Login{Needed: p.Auth != nil}
-	if out.Needed && l != nil {
+	if out.Needed && sameService(p, l) {
 		out.LoggedIn = true
 		out.Name = l.Name
 		if out.Name == "" {
@@ -78,7 +89,7 @@ func (m *Manager) LogIn(ctx context.Context, id string, open func(url string) er
 		return Login{}, errors.New("the login service gave no refresh token, so the login can't be kept")
 	}
 
-	l := &store.Login{Account: g.Account, Name: g.Name, Refresh: g.Refresh}
+	l := &store.Login{Account: g.Account, Name: g.Name, Refresh: g.Refresh, Service: p.Auth.URL}
 	if err := m.store.SetLogin(id, l); err != nil {
 		return Login{}, err
 	}
@@ -100,12 +111,22 @@ func (m *Manager) loginEnv(p *spec.Profile, id string) (func(context.Context, in
 	if l == nil {
 		return nil, ErrNotLoggedIn
 	}
+	if !sameService(p, l) {
+		// The profile now names another login service: never send it this
+		// one's refresh token.
+		if err := m.store.SetLogin(id, nil); err != nil {
+			return nil, err
+		}
+		return nil, ErrNotLoggedIn
+	}
 	c, err := auth.New(p.Auth, m.client(p.Hosts))
 	if err != nil {
 		return nil, err
 	}
 
 	return func(ctx context.Context, _ int) ([]string, error) {
+		ctx, cancel := context.WithTimeout(ctx, refreshTimeout)
+		defer cancel()
 		g, err := c.Refresh(ctx, l.Refresh)
 		if errors.Is(err, auth.ErrLoggedOut) {
 			// The service no longer knows this login: drop it, so the

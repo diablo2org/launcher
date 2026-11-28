@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Browser } from "@wailsio/runtime";
+  import { untrack } from "svelte";
   import { ServerService } from "../../bindings/github.com/diablo2org/launcher/internal/app";
   import type { Login, ServerInfo } from "../../bindings/github.com/diablo2org/launcher/internal/core";
   import { bytes, errorText } from "./format";
@@ -63,8 +64,10 @@
   });
 
   // Play fails with "log in first" when the service has dropped the login.
+  // Only a new error or server reruns this, never the login it loads.
   $effect(() => {
-    if (data.error && login?.needed) loadLogin(info.id);
+    const id = info.id;
+    if (data.error && untrack(() => login?.needed)) loadLogin(id);
   });
 
   async function logIn() {

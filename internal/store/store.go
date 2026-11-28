@@ -237,6 +237,9 @@ type Login struct {
 	Account string `json:"account"`
 	Name    string `json:"name,omitempty"`
 	Refresh string `json:"refresh"`
+	// Service is the login service that issued Refresh (the profile's
+	// auth.url). The token is only ever sent back there.
+	Service string `json:"service"`
 }
 
 // loginFile holds a server's Login, readable by the player alone.
@@ -274,9 +277,22 @@ func (s *Store) SetLogin(id string, l *Login) error {
 	if err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+	// A temporary file of its own for each save, readable by the player
+	// alone (CreateTemp makes it 0600).
+	f, err := os.CreateTemp(dir, loginFile+".*.tmp")
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	tmp := f.Name()
+	_, werr := f.Write(data)
+	if cerr := f.Close(); werr == nil {
+		werr = cerr
+	}
+	if werr == nil {
+		werr = os.Rename(tmp, path)
+	}
+	if werr != nil {
+		os.Remove(tmp)
+	}
+	return werr
 }

@@ -2,7 +2,9 @@ package core
 
 import (
 	"context"
+
 	"errors"
+	"github.com/diablo2org/launcher/internal/store"
 	"io"
 	"net/http"
 	"net/url"
@@ -20,6 +22,7 @@ func withAuthd(t *testing.T, h *harness) map[string]bool {
 		"tunnel": "wss://relay.slash.test", "channel": "beta", "protocol": 3,
 	}
 	h.profile["launch"].(map[string]interface{})["setGateways"] = false
+	h.profile["hosts"] = []string{h.site.host, "relay.slash.test"}
 	h.list(t)
 
 	valid := map[string]bool{}
@@ -149,4 +152,25 @@ func mustNonce(t *testing.T, u string) string {
 		t.Fatal(err)
 	}
 	return parsed.Query().Get("nonce")
+}
+
+func TestLoginBoundToItsService(t *testing.T) {
+	h := newHarness(t)
+	withAuthd(t, h)
+	ctx := context.Background()
+
+	// A login from another service, or saved without one, is never sent to
+	// this profile's service: Play asks to log in again and drops it.
+	for _, service := range []string{"https://other.example.com", ""} {
+		h.store.SetLogin("slash", &store.Login{Account: "dc42", Refresh: "r1", Service: service})
+		if l, _ := h.m.LoginStatus(ctx, "slash"); l.LoggedIn {
+			t.Errorf("service %q: shown as logged in", service)
+		}
+		if err := h.m.Play(ctx, "slash"); !errors.Is(err, ErrNotLoggedIn) {
+			t.Errorf("service %q: Play = %v, want ErrNotLoggedIn", service, err)
+		}
+		if l, _ := h.store.Login("slash"); l != nil {
+			t.Errorf("service %q: login kept", service)
+		}
+	}
 }
