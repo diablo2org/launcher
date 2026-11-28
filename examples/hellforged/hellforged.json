@@ -4,7 +4,7 @@
   "id": "hellforged",
   "name": "Hellforged",
   "summary": "Diablo II v1.09d gameplay on 1.14d, on a cloud realm with game servers near you.",
-  "version": 6,
+  "version": 7,
   "hosts": [
     "hf-files.diablo2.org",
     "hf-api.diablo2.org",
@@ -34,6 +34,10 @@
       {
         "path": "ijl11.dll",
         "sha256": "e9a77903b1aa13465b3d82a8e99d7fa726fec849735127c663d7f0f5a38bf3c1"
+      },
+      {
+        "path": "D2.LNG",
+        "sha256": "443b06d96aea1465b43f25c7921c9e4ea5ee391fed79108b461e232321f77433"
       }
     ]
   },
