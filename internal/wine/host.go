@@ -118,14 +118,18 @@ func (h *Host) Start(b launch.Box) error {
 	}
 	// Reaped in the background, so it doesn't linger as a zombie until the
 	// launcher exits.
+	exited := make(chan uint32, 1)
 	go func() {
 		err := cmd.Wait()
 		if errors.Is(err, exec.ErrWaitDelay) {
 			err = nil
 		}
 		slog.Info("box exited", "exe", filepath.Base(b.Exe), "err", err)
+		exited <- uint32(max(cmd.ProcessState.ExitCode(), 0))
 	}()
-	return nil
+	// Wine passes on only the low byte of the game's exit code, so its
+	// failures can't be told apart.
+	return launch.WatchStart(exited, true)
 }
 
 // startArgs is a box's flags and extra DLL overrides under Wine.

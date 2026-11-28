@@ -270,6 +270,16 @@ func (s *ServerService) OpenServerFolder(id string) error {
 	return s.host.OpenFolder(dir)
 }
 
+// DEP reports the DEP fix for a server's game (Windows only).
+func (s *ServerService) DEP(ctx context.Context, id string) (core.DEP, error) {
+	return s.m.DEP(ctx, id)
+}
+
+// TurnOffDEP turns DEP off for a server's Game.exe.
+func (s *ServerService) TurnOffDEP(ctx context.Context, id string) error {
+	return logged("turn off DEP", id, s.m.TurnOffDEP(ctx, id))
+}
+
 // SetD2GLResolutions sets the main and loader box window sizes.
 func (s *ServerService) SetD2GLResolutions(id, main, loader string) error {
 	return s.m.SetD2GLResolutions(id, main, loader)
