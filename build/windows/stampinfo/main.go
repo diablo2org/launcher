@@ -1,6 +1,6 @@
 // Command stampinfo writes a copy of build/windows/info.json with a release's
 // version, so a tagged build's exe shows that version in its file properties
-// rather than the 0.1.0 in config.yml. It also prints the numeric version
+// rather than the version in config.yml. It also prints the numeric version
 // that NSIS and Windows file versions need.
 //
 //	go run ./build/windows/stampinfo -in info.json -out info.stamped.json -version v1.2.3
