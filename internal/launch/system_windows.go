@@ -2,6 +2,7 @@ package launch
 
 import (
 	"errors"
+	"os"
 	"os/exec"
 
 	"golang.org/x/sys/windows/registry"
@@ -80,6 +81,9 @@ func (SystemRegistry) SetString(name, value string) error {
 func StartProcess(b Box) error {
 	cmd := exec.Command(b.Exe, b.Args...)
 	cmd.Dir = b.Dir
+	// Every launch: an inherited D2UP_* login never reaches a game; the
+	// box's own login, if any, comes last.
+	cmd.Env = append(WithoutD2UP(os.Environ()), b.Env...)
 
 	if err := cmd.Start(); err != nil {
 		return err

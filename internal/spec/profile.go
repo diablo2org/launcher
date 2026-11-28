@@ -2,6 +2,7 @@ package spec
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 
 	"github.com/diablo2org/launcher/internal/paths"
@@ -24,6 +25,7 @@ type Profile struct {
 	Components  []Component `json:"components,omitempty"`
 	Settings    []Setting   `json:"settings,omitempty"`
 	Launch      Launch      `json:"launch,omitempty"`
+	Auth        *Auth       `json:"auth,omitempty"`
 	Report      Report      `json:"report,omitempty"`
 	News        string      `json:"news,omitempty"`
 	Ladder      string      `json:"ladder,omitempty"`
@@ -65,6 +67,19 @@ type Game struct {
 	Expansion    *bool  `json:"expansion,omitempty"`
 	BaseArchives string `json:"baseArchives"`
 	Saves        string `json:"saves,omitempty"`
+	// BaseFiles are files the server uses straight from the player's own
+	// install, such as 1.14d's Game.exe, instead of shipping them: linked
+	// into the server folder like the base archives, and only when the
+	// player's copy is exactly the one named.
+	BaseFiles []BaseFile `json:"baseFiles,omitempty"`
+}
+
+// BaseFile is one file taken from the player's install.
+type BaseFile struct {
+	// Path is the file's name in the install's top folder.
+	Path string `json:"path"`
+	// SHA256 is the only copy the server accepts, in hex.
+	SHA256 string `json:"sha256"`
 }
 
 // NeedsExpansion reports whether d2exp.mpq is required. It defaults to true.
@@ -153,6 +168,29 @@ func (l Launch) SetsGateways() bool {
 	return l.SetGateways == nil || *l.SetGateways
 }
 
+// Auth is how players log in to a server whose realm issues single-use
+// tickets instead of taking typed passwords. "authd" is the login service of
+// jaenster's d2up realm stack: the player logs in once through Discord in the
+// browser, the launcher keeps the refresh token, and before every box it asks
+// for a fresh ticket and hands it to the game in the environment.
+type Auth struct {
+	// Type is the login service. Only "authd" so far.
+	Type string `json:"type"`
+	// URL is the service's base URL, on one of the profile's hosts.
+	URL string `json:"url"`
+	// Realm is the realm's logon address, host or host:port, handed to the
+	// game as D2UP_REALM.
+	Realm string `json:"realm"`
+	// Tunnel is the relay's wss:// base URL, handed to the game as
+	// D2UP_TUNNEL with the tunnel token from each grant. Empty connects
+	// directly.
+	Tunnel string `json:"tunnel,omitempty"`
+	// Channel is the release channel the game reports to the realm.
+	Channel string `json:"channel,omitempty"`
+	// Protocol is the client protocol version the realm accepts.
+	Protocol int `json:"protocol,omitempty"`
+}
+
 // Report is what the server wants in a bug report beyond the launcher's own
 // logs and the game's crash logs.
 type Report struct {
@@ -216,6 +254,34 @@ func (p *Profile) check() error {
 	}
 	for _, c := range p.Channels {
 		urls["channel "+c.ID] = c.Manifest
+	}
+	seenBase := map[string]bool{}
+	for _, f := range p.Game.BaseFiles {
+		if err := paths.Check(f.Path); err != nil {
+			problems.add("game.baseFiles: %v", err)
+			continue
+		}
+		name := strings.ToLower(f.Path)
+		if seenBase[name] {
+			problems.add("game.baseFiles: %s is listed twice", f.Path)
+		}
+		seenBase[name] = true
+		if baseArchive(name) {
+			problems.add("game.baseFiles: %s is a base archive, which game.baseArchives already places", f.Path)
+		}
+	}
+	if p.Auth != nil {
+		// The login service gets the player's refresh token, so it is held
+		// to the same hosts as every download.
+		urls["auth.url"] = p.Auth.URL
+		// The relay gets each box's tunnel token, so it too must be a host
+		// the profile declares.
+		if p.Auth.Tunnel != "" && !allowedWSS(p.Auth.Tunnel, p.Hosts) {
+			problems.add("auth.tunnel: %s is not wss:// on one of the profile's hosts", p.Auth.Tunnel)
+		}
+		if p.Launch.SetsGateways() {
+			problems.add("auth: a server with its own login sets the realm itself, so launch.setGateways must be false")
+		}
 	}
 	for _, c := range p.Components {
 		for _, v := range c.Versions {
@@ -358,4 +424,29 @@ func (s Setting) checkDefault() string {
 	}
 
 	return ""
+}
+
+// baseArchive reports whether name (lower case) is one of the base archives,
+// which never come from a server.
+func baseArchive(name string) bool {
+	switch name {
+	case "d2char.mpq", "d2data.mpq", "d2exp.mpq", "d2music.mpq", "d2sfx.mpq",
+		"d2speech.mpq", "d2video.mpq", "d2xmusic.mpq", "d2xtalk.mpq", "d2xvideo.mpq":
+		return true
+	}
+	return false
+}
+
+// allowedWSS reports whether rawURL is wss on one of hosts.
+func allowedWSS(rawURL string, hosts []string) bool {
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Scheme != "wss" || u.User != nil {
+		return false
+	}
+	for _, h := range hosts {
+		if strings.EqualFold(u.Hostname(), h) {
+			return true
+		}
+	}
+	return false
 }

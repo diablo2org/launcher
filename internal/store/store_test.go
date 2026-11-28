@@ -56,3 +56,25 @@ func TestCache(t *testing.T) {
 		t.Error("server id escaped the data folder")
 	}
 }
+
+func TestLogin(t *testing.T) {
+	s, _ := Open(t.TempDir())
+	if l, err := s.Login("hellforged"); l != nil || err != nil {
+		t.Errorf("no login = %+v, %v", l, err)
+	}
+	if err := s.SetLogin("hellforged", &Login{Account: "dc1", Name: "Sean", Refresh: "r"}); err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := s.Login("hellforged"); l == nil || l.Refresh != "r" || l.Name != "Sean" {
+		t.Errorf("login = %+v", l)
+	}
+	if err := s.SetLogin("hellforged", nil); err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := s.Login("hellforged"); l != nil {
+		t.Errorf("login after logout = %+v", l)
+	}
+	if err := s.SetLogin("../escape", &Login{Refresh: "r"}); err == nil {
+		t.Error("server id escaped the data folder")
+	}
+}

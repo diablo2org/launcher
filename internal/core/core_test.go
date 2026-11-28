@@ -32,13 +32,24 @@ type site struct {
 	mu    gosync.Mutex
 	files map[string][]byte
 	down  bool
+	// handlers answer paths that need more than a fixed file, such as a
+	// login service.
+	handlers map[string]http.HandlerFunc
 }
 
 func newSite(t *testing.T) *site {
 	t.Helper()
 
-	s := &site{t: t, files: map[string][]byte{}}
+	s := &site{t: t, files: map[string][]byte{}, handlers: map[string]http.HandlerFunc{}}
 	s.srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.mu.Lock()
+		handler := s.handlers[r.URL.Path]
+		s.mu.Unlock()
+		if handler != nil {
+			handler(w, r)
+			return
+		}
+
 		s.mu.Lock()
 		defer s.mu.Unlock()
 

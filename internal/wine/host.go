@@ -106,7 +106,9 @@ func (h *Host) Start(b launch.Box) error {
 	args, overrides := startArgs(b)
 	cmd := exec.Command(p.Runtime.Wine, append([]string{b.Exe}, args...)...)
 	cmd.Dir = b.Dir
-	cmd.Env = p.Env(overrides...)
+	// Wine hands the environment on to the game: an inherited D2UP_* login
+	// never reaches it, and the box's own login, if any, comes last.
+	cmd.Env = append(launch.WithoutD2UP(p.Env(overrides...)), b.Env...)
 	cmd.Stdout, cmd.Stderr = p.log(), p.log()
 	cmd.WaitDelay = waitDelay
 	detach(cmd)

@@ -2,6 +2,7 @@ package spec
 
 import (
 	"github.com/diablo2org/launcher/internal/paths"
+	"strings"
 )
 
 // File modes. See docs/SPEC.md section 4.
@@ -51,8 +52,16 @@ func ParseManifest(data []byte, profile *Profile) (*Manifest, error) {
 		problems.add("manifest is for server %q, not %q", m.Server, profile.ID)
 	}
 
+	base := make(map[string]bool, len(profile.Game.BaseFiles))
+	for _, f := range profile.Game.BaseFiles {
+		base[strings.ToLower(f.Path)] = true
+	}
+
 	seen := make(map[string]string, len(m.Files))
 	for _, f := range m.Files {
+		if base[strings.ToLower(f.Path)] {
+			problems.add("%s comes from the player's install (game.baseFiles), so a manifest must not ship it", f.Path)
+		}
 		if err := paths.Check(f.Path); err != nil {
 			problems.add("%v", err)
 			continue

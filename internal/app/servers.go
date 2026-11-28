@@ -37,6 +37,8 @@ type Host struct {
 	ShowFile func(path string) error
 	// Focus brings the launcher's window to the front.
 	Focus func()
+	// OpenURL opens a page in the player's browser, such as a server's login.
+	OpenURL func(url string) error
 }
 
 // ServerService is how the frontend drives the launcher.
@@ -213,6 +215,29 @@ func (s *ServerService) Play(ctx context.Context, id string) error {
 }
 
 // Choices returns the player's picks for a server.
+// Login is the server's login: whether it needs one, and who is logged in.
+func (s *ServerService) Login(ctx context.Context, id string) (core.Login, error) {
+	return s.m.LoginStatus(ctx, id)
+}
+
+// LogIn opens the server's login page in the browser and waits for the
+// player to finish there.
+func (s *ServerService) LogIn(ctx context.Context, id string) (core.Login, error) {
+	if s.host.OpenURL == nil {
+		return core.Login{}, errors.New("this launcher can't open a browser")
+	}
+	l, err := s.m.LogIn(ctx, id, s.host.OpenURL)
+	if err == nil && s.host.Focus != nil {
+		s.host.Focus()
+	}
+	return l, err
+}
+
+// LogOut forgets the server's login.
+func (s *ServerService) LogOut(id string) error {
+	return s.m.LogOut(id)
+}
+
 func (s *ServerService) Choices(ctx context.Context, id string) (core.Choices, error) {
 	return s.m.Choices(ctx, id)
 }

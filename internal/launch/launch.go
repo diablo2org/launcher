@@ -28,6 +28,10 @@ type Choices struct {
 	// SplitD2GL launches the first box with the d2gl "main" profile and the
 	// rest with "loader", so each can keep its own resolution.
 	SplitD2GL bool
+	// Env, when set, gives each box its extra environment just before it
+	// starts, such as a single-use login ticket, which must not be fetched
+	// early or shared between boxes.
+	Env func(ctx context.Context, box int) ([]string, error)
 }
 
 // Box is one game process to start.
@@ -38,6 +42,9 @@ type Box struct {
 	// D2GL is set when the d2gl renderer is on, which a starter running the
 	// game under Wine needs to know.
 	D2GL bool
+	// Env is added to the game's environment. It may hold a login ticket, so
+	// it is never logged.
+	Env []string
 }
 
 // d2glProfile is the d2gl config a box uses when profiles are split. d2gl
@@ -235,6 +242,14 @@ func (l *Launcher) Launch(ctx context.Context, base, serverDir string, p *spec.P
 			}
 		}
 
+		if c.Env != nil {
+			env, err := c.Env(ctx, i)
+			if err != nil {
+				return fmt.Errorf("logging in box %d: %w", i+1, err)
+			}
+			b.Env = env
+		}
+
 		slog.Info("starting box", "box", i+1, "exe", b.Exe, "args", b.Args)
 		if err := l.start(b); err != nil {
 			return fmt.Errorf("starting box %d: %w", i+1, err)
@@ -312,6 +327,18 @@ func (l *Launcher) setSavePath(base, serverDir string, p *spec.Profile) error {
 		value += l.paths.Sep
 	}
 	return l.registry.SetString("Save Path", value)
+}
+
+// WithoutD2UP is environ with every D2UP_ variable taken out, so a stale
+// login in the launcher's own environment never reaches a game.
+func WithoutD2UP(environ []string) []string {
+	out := make([]string, 0, len(environ))
+	for _, kv := range environ {
+		if !strings.HasPrefix(strings.ToUpper(kv), "D2UP_") {
+			out = append(out, kv)
+		}
+	}
+	return out
 }
 
 // serverID is the profile spec's id pattern.

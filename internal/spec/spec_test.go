@@ -2,6 +2,7 @@ package spec
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -321,5 +322,40 @@ func TestManifestProblems(t *testing.T) {
 	other := []byte(`{"schema":1,"server":"resurgence","version":"1","files":[]}`)
 	if _, err := ParseManifest(other, p); err == nil || !strings.Contains(err.Error(), "not \"slashdiablo\"") {
 		t.Errorf("manifest for another server: %v", err)
+	}
+}
+
+func TestBaseFilesRules(t *testing.T) {
+	good := `{"schema":1,"id":"hf","name":"HF","version":1,"hosts":["files.example.com"],
+	  "game":{"version":"1.14d","baseArchives":"link","baseFiles":[%s]},
+	  "gateways":[{"name":"HF","host":"realm.example.com"}],
+	  "channels":[{"id":"beta","name":"Beta","manifest":"https://files.example.com/beta/manifest.json"}]}`
+	game := `{"path":"Game.exe","sha256":"631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"}`
+	if _, err := ParseProfile([]byte(fmt.Sprintf(good, game))); err != nil {
+		t.Errorf("good profile: %v", err)
+	}
+	for name, files := range map[string]string{
+		"twice":        game + "," + strings.Replace(game, "Game.exe", "game.EXE", 1),
+		"base archive": `{"path":"d2data.mpq","sha256":"631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"}`,
+		"subfolder":    `{"path":"data/x.txt","sha256":"631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"}`,
+		"bad hash":     `{"path":"Game.exe","sha256":"abc"}`,
+		"reserved":     `{"path":"CON","sha256":"631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"}`,
+		"trailing dot": `{"path":"Game.exe.","sha256":"631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"}`,
+	} {
+		if _, err := ParseProfile([]byte(fmt.Sprintf(good, files))); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+func TestManifestMustNotShipBaseFiles(t *testing.T) {
+	p := &Profile{ID: "hf", Hosts: []string{"files.example.com"}, Game: Game{BaseFiles: []BaseFile{{Path: "Game.exe", SHA256: "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"}}}}
+	file := `{"path":"%s","size":1,"sha256":"631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf","urls":["https://files.example.com/x"]}`
+	doc := `{"schema":1,"server":"hf","version":"1","files":[%s]}`
+	if _, err := ParseManifest([]byte(fmt.Sprintf(doc, fmt.Sprintf(file, "game.EXE"))), p); err == nil {
+		t.Error("a manifest shipping a base file (other case) was accepted")
+	}
+	if _, err := ParseManifest([]byte(fmt.Sprintf(doc, fmt.Sprintf(file, "dbghelp.dll"))), p); err != nil {
+		t.Errorf("a disjoint manifest: %v", err)
 	}
 }

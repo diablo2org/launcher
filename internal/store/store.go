@@ -229,3 +229,70 @@ func writeAtomic(path string, data []byte) error {
 
 	return nil
 }
+
+// Login is a player's login to a server with its own login service: the
+// long-lived refresh token, and who it belongs to for display. Tickets are
+// never stored.
+type Login struct {
+	Account string `json:"account"`
+	Name    string `json:"name,omitempty"`
+	Refresh string `json:"refresh"`
+	// Service is the login service that issued Refresh (the profile's
+	// auth.url). The token is only ever sent back there.
+	Service string `json:"service"`
+}
+
+// loginFile holds a server's Login, readable by the player alone.
+const loginFile = "login.json"
+
+// Login is the server's saved login, or nil when the player hasn't logged in.
+func (s *Store) Login(id string) (*Login, error) {
+	data, err := s.ReadCache(id, loginFile)
+	if err != nil || data == nil {
+		return nil, err
+	}
+	var l Login
+	if err := json.Unmarshal(data, &l); err != nil || l.Refresh == "" {
+		// A damaged file is the same as no login: log in again.
+		return nil, nil
+	}
+	return &l, nil
+}
+
+// SetLogin saves the server's login, or removes it when l is nil.
+func (s *Store) SetLogin(id string, l *Login) error {
+	dir, err := s.ServerDir(id)
+	if err != nil {
+		return err
+	}
+	path := filepath.Join(dir, loginFile)
+	if l == nil {
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+
+	data, err := json.Marshal(l)
+	if err != nil {
+		return err
+	}
+	// A temporary file of its own for each save, readable by the player
+	// alone (CreateTemp makes it 0600).
+	f, err := os.CreateTemp(dir, loginFile+".*.tmp")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	_, werr := f.Write(data)
+	if cerr := f.Close(); werr == nil {
+		werr = cerr
+	}
+	if werr == nil {
+		werr = os.Rename(tmp, path)
+	}
+	if werr != nil {
+		os.Remove(tmp)
+	}
+	return werr
+}
