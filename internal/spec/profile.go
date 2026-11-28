@@ -66,6 +66,19 @@ type Game struct {
 	Expansion    *bool  `json:"expansion,omitempty"`
 	BaseArchives string `json:"baseArchives"`
 	Saves        string `json:"saves,omitempty"`
+	// BaseFiles are files the server uses straight from the player's own
+	// install, such as 1.14d's Game.exe, instead of shipping them: linked
+	// into the server folder like the base archives, and only when the
+	// player's copy is exactly the one named.
+	BaseFiles []BaseFile `json:"baseFiles,omitempty"`
+}
+
+// BaseFile is one file taken from the player's install.
+type BaseFile struct {
+	// Path is the file's name in the install's top folder.
+	Path string `json:"path"`
+	// SHA256 is the only copy the server accepts, in hex.
+	SHA256 string `json:"sha256"`
 }
 
 // NeedsExpansion reports whether d2exp.mpq is required. It defaults to true.
@@ -241,6 +254,17 @@ func (p *Profile) check() error {
 	for _, c := range p.Channels {
 		urls["channel "+c.ID] = c.Manifest
 	}
+	seenBase := map[string]bool{}
+	for _, f := range p.Game.BaseFiles {
+		name := strings.ToLower(f.Path)
+		if seenBase[name] {
+			problems.add("game.baseFiles: %s is listed twice", f.Path)
+		}
+		seenBase[name] = true
+		if baseArchive(name) {
+			problems.add("game.baseFiles: %s is a base archive, which game.baseArchives already places", f.Path)
+		}
+	}
 	if p.Auth != nil {
 		// The login service gets the player's refresh token, so it is held
 		// to the same hosts as every download.
@@ -390,4 +414,15 @@ func (s Setting) checkDefault() string {
 	}
 
 	return ""
+}
+
+// baseArchive reports whether name (lower case) is one of the base archives,
+// which never come from a server.
+func baseArchive(name string) bool {
+	switch name {
+	case "d2char.mpq", "d2data.mpq", "d2exp.mpq", "d2music.mpq", "d2sfx.mpq",
+		"d2speech.mpq", "d2video.mpq", "d2xmusic.mpq", "d2xtalk.mpq", "d2xvideo.mpq":
+		return true
+	}
+	return false
 }

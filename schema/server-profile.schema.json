@@ -140,6 +140,29 @@
             "isolated"
           ],
           "default": "shared"
+        },
+        "baseFiles": {
+          "description": "Files used straight from the player's own install instead of shipped, such as 1.14d's Game.exe; linked like the base archives, and only when the player's copy has this SHA-256 (SPEC section 2.3).",
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "sha256"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_][A-Za-z0-9_. -]{0,63}$"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          }
         }
       }
     },

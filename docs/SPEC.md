@@ -127,6 +127,34 @@ guessed from the folder or version. The base is never changed, and nothing
 is downloaded. A `parent` server reads the base archives in place, so the
 launcher can't do this for one.
 
+### 2.3 Files from the player's install
+
+A server built on a retail executable doesn't need to host it: the player's
+install already has it. `game.baseFiles` names files the launcher takes from
+the base install's top folder instead, each with the one SHA-256 the server
+accepts:
+
+```jsonc
+"game": {
+  "version": "1.14d",
+  "baseArchives": "link",
+  "baseFiles": [
+    { "path": "Game.exe",     "sha256": "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf" },
+    { "path": "patch_d2.mpq", "sha256": "043e4aa16b7699419292474b5d5502a93c83af33476cd4c71aa5c130add18da9" }
+  ]
+}
+```
+
+On every update the launcher checks each file's SHA-256 in the base and
+places it in the server folder as a hard link, or a copy when the folder is
+on another volume (these files are small, so it doesn't ask). The name is
+matched without regard to case (`Patch_D2.mpq`). A missing file, or one with
+another hash, stops the update with an error naming it, so a player on the
+wrong version is told rather than given a game that won't start. The two
+hashes above are retail 1.14d (`Game.exe` 1.14.3.71). Base archives are
+placed by `game.baseArchives` and can't be listed here, and a server's
+manifests must not ship a file it lists.
+
 ## 3. Server profile
 
 ```jsonc

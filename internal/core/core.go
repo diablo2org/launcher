@@ -1057,6 +1057,9 @@ func (m *Manager) Update(ctx context.Context, id string, allowCopy bool, progres
 	} else if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
+	if err := install.PlaceBaseFiles(base, dir, p.Game.BaseFiles); err != nil {
+		return err
+	}
 
 	client := m.client(p.Hosts)
 	defer m.saveHashCache(id, cache)
