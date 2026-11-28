@@ -173,6 +173,12 @@ type BuildOptions struct {
 	// Key signs every manifest, and must be one of the profile's
 	// signing.keys. It is needed exactly when the profile has keys.
 	Key ed25519.PrivateKey
+	// Previous, when set, is a folder holding the manifests published now,
+	// laid out as Out is (<host>/<path>). A file a previous manifest listed
+	// that the new one doesn't becomes a delete entry, as do its delete
+	// entries, so players who skip a release still lose files dropped
+	// since.
+	Previous string
 }
 
 // Built is one manifest Build wrote.
@@ -235,7 +241,7 @@ func Build(plan *Plan, opts BuildOptions) (*BuildResult, error) {
 		return nil, err
 	}
 
-	b := &builder{plan: plan, profile: profile, out: out, tmp: tmp, version: opts.Version, key: opts.Key, written: map[string]string{}}
+	b := &builder{plan: plan, profile: profile, out: out, tmp: tmp, version: opts.Version, key: opts.Key, previous: opts.Previous, written: map[string]string{}}
 	result, err := b.run()
 	if err != nil {
 		os.RemoveAll(tmp)
@@ -257,6 +263,8 @@ type builder struct {
 	tmp     string
 	version string
 	key     ed25519.PrivateKey
+	// previous is BuildOptions.Previous.
+	previous string
 	// written maps each output file, by its Windows key, to its SHA-256, so
 	// two manifests sharing a folder can share a file but not clash.
 	written map[string]string
@@ -440,6 +448,12 @@ func (b *builder) build(e PlanEntry, manifestURL string) (*Built, error) {
 		built.Bytes += l.file.Size
 	}
 
+	dropped, err := b.dropped(manifestRel, index)
+	if err != nil {
+		return nil, err
+	}
+	m.Files = append(m.Files, dropped...)
+
 	data, err := json.MarshalIndent(m, "", "  ")
 	if err != nil {
 		return nil, err
@@ -585,4 +599,37 @@ func copyFile(src, dst string) error {
 	}
 
 	return out.Close()
+}
+
+// dropped is a delete entry for each file the previously published manifest
+// at rel listed, or already deleted, that the new one doesn't ship. index
+// holds the new manifest's files by paths.Key.
+func (b *builder) dropped(rel string, index map[string]int) ([]spec.File, error) {
+	if b.previous == "" {
+		return nil, nil
+	}
+	data, err := os.ReadFile(filepath.Join(b.previous, filepath.FromSlash(rel)))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	prev, err := spec.ParseManifest(data, b.profile)
+	if err != nil {
+		return nil, fmt.Errorf("previous %s: %w", rel, err)
+	}
+
+	var out []spec.File
+	seen := map[string]bool{}
+	for _, f := range prev.Files {
+		key := paths.Key(f.Path)
+		if _, ok := index[key]; ok || seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, spec.File{Path: f.Path, Mode: spec.ModeDelete})
+	}
+	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i].Path) < strings.ToLower(out[j].Path) })
+	return out, nil
 }

@@ -386,6 +386,9 @@ Cloudflare Worker that posts reports to a Discord channel.
   - `once`: downloaded only when missing. For files the player owns
     afterwards, such as maphack or renderer settings.
   - `delete`: removed if present.
+    `d2pack build -previous <folder of the published manifests>` adds one
+    for every file the published manifest lists and the new one doesn't,
+    and keeps earlier ones, so players who skip a release lose them too.
 
 ### 4.1 How the launcher applies a manifest
 

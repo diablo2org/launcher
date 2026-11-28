@@ -458,3 +458,50 @@ func TestLoadPlan(t *testing.T) {
 		t.Error("plan without manifests accepted")
 	}
 }
+
+func TestBuildDeletesDroppedFiles(t *testing.T) {
+	plan, root := buildSetup(t)
+	first := filepath.Join(root, "first")
+	if _, err := Build(plan, BuildOptions{Version: "1", Out: first}); err != nil {
+		t.Fatal(err)
+	}
+
+	// UI.ini is dropped; the next release deletes it.
+	os.Remove(filepath.Join(root, "game", "UI.ini"))
+	second := filepath.Join(root, "second")
+	if _, err := Build(plan, BuildOptions{Version: "2", Out: second, Previous: first}); err != nil {
+		t.Fatal(err)
+	}
+	live := readManifest(t, filepath.Join(second, "files.myserver.net", "live", "manifest.json"))
+	if got := fileList(live); got != "Game.exe,Patch_D2.mpq,UI.ini" {
+		t.Errorf("live files = %s", got)
+	}
+	for _, f := range live.Files {
+		if (f.Path == "UI.ini") != (f.Mode == spec.ModeDelete) {
+			t.Errorf("%s mode = %q", f.Path, f.Mode)
+		}
+	}
+
+	// A release after that still deletes it, for players who skipped one.
+	third := filepath.Join(root, "third")
+	if _, err := Build(plan, BuildOptions{Version: "3", Out: third, Previous: second}); err != nil {
+		t.Fatal(err)
+	}
+	live = readManifest(t, filepath.Join(third, "files.myserver.net", "live", "manifest.json"))
+	if got := fileList(live); got != "Game.exe,Patch_D2.mpq,UI.ini" {
+		t.Errorf("third live files = %s", got)
+	}
+
+	// Shipping it again ends the delete.
+	write(t, filepath.Join(root, "game"), "UI.ini", "ui")
+	fourth := filepath.Join(root, "fourth")
+	if _, err := Build(plan, BuildOptions{Version: "4", Out: fourth, Previous: third}); err != nil {
+		t.Fatal(err)
+	}
+	live = readManifest(t, filepath.Join(fourth, "files.myserver.net", "live", "manifest.json"))
+	for _, f := range live.Files {
+		if f.Mode == spec.ModeDelete {
+			t.Errorf("%s still deleted", f.Path)
+		}
+	}
+}

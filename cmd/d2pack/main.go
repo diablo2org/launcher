@@ -3,7 +3,7 @@
 //
 //	d2pack init -id <id> -name <name> -gateway <host> -manifest <url>
 //	d2pack manifest -server <id> -version <v> -url <base url> [-key <file>] [-once <pattern>]... [-exclude <pattern>]... [-only <pattern>]... <folder>
-//	d2pack build [-version <v>] [-out <folder>] [-key <file>] <plan.json>
+//	d2pack build [-version <v>] [-out <folder>] [-key <file>] [-previous <folder>] <plan.json>
 //	d2pack check -profile <profile.json> [<manifest.json>...]
 //	d2pack keygen -out <file>
 package main
@@ -69,7 +69,7 @@ func usage() {
       -only keeps just matching files, to build a component's manifest.
       -key signs it, writing manifest.json.sig to upload beside it.
 
-  d2pack build [-version <v>] [-out <folder>] [-key <file>] <plan.json>
+  d2pack build [-version <v>] [-out <folder>] [-key <file>] [-previous <folder>] <plan.json>
       Build every manifest in a plan at once: each channel and component
       version, with its files, laid out by URL in <folder> ready to upload.
       The URLs come from the profile the plan names. -version defaults to
@@ -184,15 +184,16 @@ func build(args []string) error {
 	version := fs.String("version", time.Now().Format("2006.01.02"), "manifest version")
 	out := fs.String("out", "", "folder to build into; must not exist yet")
 	keyFile := fs.String("key", "", "signing key from d2pack keygen; needed when the profile has signing keys")
+	previous := fs.String("previous", "", "folder of the manifests published now, laid out as the output; files they list that the new ones don't are deleted")
 
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: d2pack build [-version <v>] [-out <folder>] [-key <file>] <plan.json>")
+		return errors.New("usage: d2pack build [-version <v>] [-out <folder>] [-key <file>] [-previous <folder>] <plan.json>")
 	}
 
-	opts := pack.BuildOptions{Version: *version}
+	opts := pack.BuildOptions{Version: *version, Previous: *previous}
 	if *keyFile != "" {
 		key, err := pack.LoadKey(*keyFile)
 		if err != nil {
