@@ -3,6 +3,8 @@ package wine
 import (
 	"bytes"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -173,5 +175,17 @@ func TestCommitKeepsWritesOnFailure(t *testing.T) {
 	}
 	if r.loaded != nil {
 		t.Error("a failed import kept what was read")
+	}
+}
+
+func TestStartArgsNativeDbghelp(t *testing.T) {
+	dir := t.TempDir()
+	box := launch.Box{Args: []string{"-3dfx"}, D2GL: true, Dir: dir}
+	if _, overrides := startArgs(box); slices.Contains(overrides, "dbghelp=n,b") {
+		t.Error("dbghelp override without a dbghelp.dll in the server folder")
+	}
+	os.WriteFile(filepath.Join(dir, "dbghelp.dll"), []byte("mz"), 0o644)
+	if _, overrides := startArgs(box); !slices.Equal(overrides, []string{"dbghelp=n,b"}) {
+		t.Errorf("overrides = %q, want the server's own dbghelp first", overrides)
 	}
 }

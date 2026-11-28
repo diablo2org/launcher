@@ -137,6 +137,12 @@ func startArgs(b launch.Box) (args, overrides []string) {
 	case !b.D2GL && !hasFlag(args, "-w"):
 		args = append(args, "-w")
 	}
+	// A server that ships its own dbghelp.dll loads its game code through it: 1.14d's Game.exe does
+	// LoadLibrary(".\\dbghelp.dll") for its crash handler (d2up's and Hellforged's clients). Wine has a
+	// built-in dbghelp and prefers it unless told otherwise.
+	if fi, err := os.Stat(filepath.Join(b.Dir, "dbghelp.dll")); err == nil && fi.Mode().IsRegular() {
+		overrides = append(overrides, "dbghelp=n,b")
+	}
 	return args, overrides
 }
 
