@@ -89,5 +89,13 @@ func StartProcess(b Box) error {
 		return err
 	}
 
-	return cmd.Process.Release()
+	// The launcher's error mode (Go sets SEM_FAILCRITICALERRORS) is
+	// inherited, so a missing DLL ends the game at once with a status code
+	// instead of a system box hidden behind the launcher.
+	exited := make(chan uint32, 1)
+	go func() {
+		cmd.Wait()
+		exited <- uint32(cmd.ProcessState.ExitCode())
+	}()
+	return WatchStart(exited, false)
 }

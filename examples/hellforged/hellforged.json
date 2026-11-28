@@ -4,7 +4,7 @@
   "id": "hellforged",
   "name": "Hellforged",
   "summary": "Diablo II v1.09d gameplay on 1.14d, on a cloud realm with game servers near you.",
-  "version": 4,
+  "version": 5,
   "hosts": [
     "hf-files.diablo2.org",
     "hf-api.diablo2.org",
@@ -103,5 +103,9 @@
         "flag": "-skiptobnet"
       }
     }
-  ]
+  ],
+  "links": {
+    "website": "https://hellforged.diablo2.com",
+    "discord": "https://discord.gg/jtBJyHDBxt"
+  }
 }
