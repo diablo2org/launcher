@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	gosync "sync"
 	"testing"
 	"time"
 
@@ -36,6 +37,8 @@ type fixture struct {
 	thenBusy int
 	// ranges are the Range headers asked for, by path.
 	ranges map[string][]string
+	// mu guards the maps above while Apply downloads in parallel.
+	mu gosync.Mutex
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -44,6 +47,8 @@ func newFixture(t *testing.T) *fixture {
 	f := &fixture{dir: t.TempDir(), served: map[string][]byte{}, hits: map[string]int{}, failing: map[string]int{}, cut: map[string]int{}, ranges: map[string][]string{}}
 
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
 		f.hits[r.URL.Path]++
 		f.ranges[r.URL.Path] = append(f.ranges[r.URL.Path], r.Header.Get("Range"))
 		if f.failing[r.URL.Path] > 0 {

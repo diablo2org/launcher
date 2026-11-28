@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	gosync "sync"
 	"time"
 
 	"github.com/diablo2org/launcher/internal/fetch"
@@ -217,48 +218,120 @@ type Progress struct {
 // game, has it open.
 var ErrInUse = errors.New("file is in use; close the game and try again")
 
-// Apply carries out a plan. It stops at the first failure; files already
-// replaced stay replaced, and running it again picks up where it left off.
-func Apply(ctx context.Context, c *fetch.Client, dir string, plan *Plan, cache Cache, progress func(Progress)) error {
-	var done int64
+// parallel is how many files download at once. Most files are small, and
+// each costs a round trip or more before its first byte, so one at a time
+// leaves the line idle.
+var parallel = 6
 
+// Apply carries out a plan: deletes first, in order, then downloads, several
+// at once. It stops at the first failure; files already replaced stay
+// replaced, and running it again picks up where it left off.
+func Apply(ctx context.Context, c *fetch.Client, dir string, plan *Plan, cache Cache, progress func(Progress)) error {
+	var (
+		mu        gosync.Mutex
+		done      int64 // bytes of finished downloads
+		inFlight  = map[int]int64{}
+		filesDone int
+	)
+	report := func(file string) {
+		if progress == nil {
+			return
+		}
+		n := done
+		for _, b := range inFlight {
+			n += b
+		}
+		progress(Progress{File: file, Done: n, Total: plan.Bytes, FilesDone: filesDone, FilesTotal: len(plan.Actions)})
+	}
+
+	var downloads []int
 	for i, a := range plan.Actions {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-
+		if a.Kind != Delete {
+			downloads = append(downloads, i)
+			continue
+		}
 		path, err := target(dir, a.File.Path)
 		if err != nil {
 			return err
 		}
-
-		report := func(n int64) {
-			if progress != nil {
-				progress(Progress{File: a.File.Path, Done: done + n, Total: plan.Bytes, FilesDone: i, FilesTotal: len(plan.Actions)})
-			}
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return inUse(a.File.Path, err)
 		}
+		delete(cache, paths.Key(a.File.Path))
+		filesDone++
+		report(a.File.Path)
+	}
 
-		switch a.Kind {
-		case Delete:
-			if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-				return inUse(a.File.Path, err)
-			}
-			delete(cache, paths.Key(a.File.Path))
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var (
+		wg       gosync.WaitGroup
+		firstErr error
+		next     = make(chan int)
+	)
+	fail := func(err error) {
+		mu.Lock()
+		if firstErr == nil {
+			firstErr = err
+		}
+		mu.Unlock()
+		cancel()
+	}
 
-		case Download:
-			if err := download(ctx, c, path, a.File, report); err != nil {
-				return err
-			}
-			done += a.File.Size
-
-			if cache != nil {
-				if info, err := os.Stat(path); err == nil && settled(info.ModTime()) {
-					cache[paths.Key(a.File.Path)] = CacheEntry{Size: a.File.Size, ModTime: info.ModTime(), SHA256: a.File.SHA256}
+	for w := 0; w < min(parallel, len(downloads)); w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range next {
+				a := plan.Actions[i]
+				path, err := target(dir, a.File.Path)
+				if err == nil {
+					err = download(ctx, c, path, a.File, func(n int64) {
+						mu.Lock()
+						inFlight[i] = n
+						report(a.File.Path)
+						mu.Unlock()
+					})
 				}
-			}
-		}
+				if err != nil {
+					fail(err)
+					continue
+				}
 
-		report(0)
+				mu.Lock()
+				delete(inFlight, i)
+				done += a.File.Size
+				filesDone++
+				if cache != nil {
+					if info, err := os.Stat(path); err == nil && settled(info.ModTime()) {
+						cache[paths.Key(a.File.Path)] = CacheEntry{Size: a.File.Size, ModTime: info.ModTime(), SHA256: a.File.SHA256}
+					}
+				}
+				report(a.File.Path)
+				mu.Unlock()
+			}
+		}()
+	}
+
+feed:
+	for _, i := range downloads {
+		select {
+		case next <- i:
+		case <-ctx.Done():
+			break feed
+		}
+	}
+	close(next)
+	wg.Wait()
+
+	if firstErr != nil {
+		return firstErr
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 
 	if progress != nil {
