@@ -107,6 +107,10 @@ func (h *Host) Start(b launch.Box) error {
 	cmd := exec.Command(p.Runtime.Wine, append([]string{b.Exe}, args...)...)
 	cmd.Dir = b.Dir
 	cmd.Env = p.Env(overrides...)
+	if len(b.Env) > 0 {
+		// Wine hands the environment on to the game.
+		cmd.Env = append(launch.WithoutD2UP(cmd.Env), b.Env...)
+	}
 	cmd.Stdout, cmd.Stderr = p.log(), p.log()
 	cmd.WaitDelay = waitDelay
 	detach(cmd)

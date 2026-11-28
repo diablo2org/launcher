@@ -134,6 +134,7 @@ func main() {
 		// Quit from a frontend call returns first, so the call completes.
 		Quit:       func() { go func() { time.Sleep(300 * time.Millisecond); a.Quit() }() },
 		OpenFolder: func(path string) error { return a.Env.OpenFileManager(path, false) },
+		OpenURL:    func(url string) error { return a.Browser.OpenURL(url) },
 		ShowFile:   func(path string) error { return a.Env.OpenFileManager(path, true) },
 		SaveFile: func(title, name string) (string, error) {
 			return a.Dialog.SaveFile().

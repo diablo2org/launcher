@@ -2,9 +2,11 @@ package launch
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -342,5 +344,44 @@ func TestBoxesMarkD2GL(t *testing.T) {
 	on, err := Boxes("/srv", p, Choices{Components: map[string]string{"d2gl": "1.3.3"}})
 	if err != nil || !on[0].D2GL {
 		t.Errorf("d2gl on: %+v, %v", on, err)
+	}
+}
+
+func TestLaunchEnvPerBox(t *testing.T) {
+	base := t.TempDir()
+	server := filepath.Join(base, "hellforged")
+	os.MkdirAll(server, 0o755)
+	os.WriteFile(filepath.Join(server, "Game.exe"), []byte("exe"), 0o644)
+
+	var started []Box
+	l := New(&fakeRegistry{strings: map[string]string{}}, func(b Box) error { started = append(started, b); return nil })
+	l.sleep = func(context.Context, time.Duration) error { return nil }
+
+	p := profile()
+	p.Launch.MaxInstances = 3
+	asked := 0
+	c := Choices{Instances: 3, Env: func(_ context.Context, box int) ([]string, error) {
+		asked++
+		if box == 2 {
+			return nil, errors.New("logged out")
+		}
+		return []string{"D2UP_TICKET=t" + strconv.Itoa(box)}, nil
+	}}
+
+	err := l.Launch(context.Background(), base, server, p, c, 0)
+	if err == nil || !strings.Contains(err.Error(), "box 3") {
+		t.Fatalf("err = %v, want box 3's login failure", err)
+	}
+	// Each box gets its own ticket, fetched just before it starts; a failed
+	// login stops the boxes after it.
+	if asked != 3 || len(started) != 2 || started[0].Env[0] != "D2UP_TICKET=t0" || started[1].Env[0] != "D2UP_TICKET=t1" {
+		t.Errorf("asked %d, started %+v", asked, started)
+	}
+}
+
+func TestWithoutD2UP(t *testing.T) {
+	got := WithoutD2UP([]string{"PATH=/bin", "D2UP_TICKET=old", "d2up_realm=x", "HOME=/h"})
+	if !reflect.DeepEqual(got, []string{"PATH=/bin", "HOME=/h"}) {
+		t.Errorf("WithoutD2UP = %v", got)
 	}
 }

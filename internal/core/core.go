@@ -1110,6 +1110,14 @@ func (m *Manager) Play(ctx context.Context, id string) error {
 	mainRes, loaderRes := srv.D2GLMainResolution, srv.D2GLLoaderResolution
 	m.mu.Unlock()
 
+	if p.Auth != nil {
+		env, err := m.loginEnv(p, id)
+		if err != nil {
+			return err
+		}
+		c.Env = env
+	}
+
 	dir := install.ServerDir(base, id)
 	if c.SplitD2GL && d2glOn(p, c.Components) {
 		if err := applyD2GLProfiles(dir, mainRes, loaderRes); err != nil {

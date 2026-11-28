@@ -2,6 +2,7 @@ package launch
 
 import (
 	"errors"
+	"os"
 	"os/exec"
 
 	"golang.org/x/sys/windows/registry"
@@ -80,6 +81,9 @@ func (SystemRegistry) SetString(name, value string) error {
 func StartProcess(b Box) error {
 	cmd := exec.Command(b.Exe, b.Args...)
 	cmd.Dir = b.Dir
+	if len(b.Env) > 0 {
+		cmd.Env = append(WithoutD2UP(os.Environ()), b.Env...)
+	}
 
 	if err := cmd.Start(); err != nil {
 		return err

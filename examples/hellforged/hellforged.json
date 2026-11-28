@@ -1,0 +1,28 @@
+{
+  "$schema": "https://diablo2.org/schema/server-profile/1.json",
+  "schema": 1,
+  "id": "hellforged",
+  "name": "Hellforged",
+  "summary": "Diablo II v1.09d gameplay on 1.14d, on a cloud realm with game servers near you.",
+  "version": 1,
+  "hosts": ["hf-files.diablo2.org", "hf-api.diablo2.org"],
+  "game": { "version": "1.14d", "baseArchives": "link", "saves": "isolated" },
+  "gateways": [{ "name": "Hellforged", "host": "hf-realm.diablo2.org", "realm": "Hellforged" }],
+  "channels": [
+    { "id": "beta", "name": "Beta", "manifest": "https://hf-files.diablo2.org/beta/manifest.json" }
+  ],
+  "launch": {
+    "defaultFlags": ["-direct", "-txt"],
+    "allowedFlags": ["-w"],
+    "maxInstances": 4,
+    "setGateways": false
+  },
+  "auth": {
+    "type": "authd",
+    "url": "https://hf-api.diablo2.org",
+    "realm": "hf-realm.diablo2.org",
+    "tunnel": "wss://hf-relay.diablo2.org",
+    "channel": "beta",
+    "protocol": 3
+  }
+}

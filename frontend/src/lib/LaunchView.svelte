@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Browser } from "@wailsio/runtime";
   import { ServerService } from "../../bindings/github.com/diablo2org/launcher/internal/app";
-  import type { ServerInfo } from "../../bindings/github.com/diablo2org/launcher/internal/core";
+  import type { Login, ServerInfo } from "../../bindings/github.com/diablo2org/launcher/internal/core";
   import { bytes, errorText } from "./format";
   import NewsList from "./NewsList.svelte";
   import ServerLinks from "./ServerLinks.svelte";
@@ -22,6 +22,7 @@
   // The one line of text beside the button.
   const message = $derived.by(() => {
     if (!app.baseReady) return "Choose your Diablo II folder in settings";
+    if (loggingIn) return "Finish logging in in your browser…";
     if (data.busy === "verifying") return "Verifying files…";
     if (data.busy === "updating") return data.progress?.file ? `Updating ${data.progress.file}` : "Updating…";
     if (data.launched) return `${profile?.name ?? "Game"} started`;
@@ -40,8 +41,52 @@
     if (status.error) return { label: "Retry", run: () => data.refresh() };
     if (!status.installed) return { label: "Install", run: () => data.update() };
     if (!status.upToDate) return { label: "Update", run: () => data.update() };
+    if (login?.needed && !login.loggedIn) return { label: "Log in with Discord", run: logIn };
     return { label: "Play", run: () => data.play() };
   });
+
+  // A server with its own login (docs/SPEC.md 7.2): log in once through the
+  // browser; Play then asks for a fresh ticket every time.
+  let login = $state<Login | null>(null);
+  let loggingIn = $state(false);
+
+  async function loadLogin(id: string) {
+    try {
+      login = await ServerService.Login(id);
+    } catch {
+      login = null;
+    }
+  }
+
+  $effect(() => {
+    loadLogin(info.id);
+  });
+
+  // Play fails with "log in first" when the service has dropped the login.
+  $effect(() => {
+    if (data.error && login?.needed) loadLogin(info.id);
+  });
+
+  async function logIn() {
+    loggingIn = true;
+    data.error = "";
+    try {
+      login = await ServerService.LogIn(info.id);
+    } catch (err) {
+      data.error = errorText(err);
+    } finally {
+      loggingIn = false;
+    }
+  }
+
+  async function logOut() {
+    try {
+      await ServerService.LogOut(info.id);
+    } catch (err) {
+      data.error = errorText(err);
+    }
+    loadLogin(info.id);
+  }
 
   async function setChannel(channel: string) {
     try {
@@ -116,7 +161,7 @@
         {/if}
         <button
           class="title h-12 w-full rounded-[3px] bg-accent text-[15px] !text-white shadow-[0_0_24px_rgba(0,0,0,0.6)] transition hover:brightness-125 disabled:opacity-60 disabled:hover:brightness-100"
-          disabled={!action || data.busy !== "" || data.checking}
+          disabled={!action || data.busy !== "" || data.checking || loggingIn}
           onclick={() => action?.run()}
         >
           {#if data.busy === "updating"}
@@ -125,10 +170,18 @@
             Starting…
           {:else if data.busy === "verifying"}
             Verifying…
+          {:else if loggingIn}
+            Logging in…
           {:else}
             {action?.label ?? "…"}
           {/if}
         </button>
+        {#if login?.needed && login.loggedIn}
+          <p class="truncate text-right text-[11px] text-muted" title="Logged in as {login.name}">
+            Logged in as <span class="text-title">{login.name}</span> ·
+            <button class="underline hover:!text-title" disabled={data.busy !== ""} onclick={logOut}>Log out</button>
+          </p>
+        {/if}
       </div>
     </div>
   </div>

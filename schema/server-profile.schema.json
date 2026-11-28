@@ -309,6 +309,43 @@
         }
       }
     },
+    "auth": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How players log in when the realm issues single-use tickets (docs/SPEC.md section 7.2).",
+      "required": [
+        "type",
+        "url",
+        "realm"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "authd"
+          ]
+        },
+        "url": {
+          "$ref": "#/$defs/httpsUrl"
+        },
+        "realm": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?$"
+        },
+        "tunnel": {
+          "type": "string",
+          "pattern": "^wss://[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$"
+        },
+        "channel": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+        },
+        "protocol": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 255
+        }
+      }
+    },
     "report": {
       "type": "object",
       "additionalProperties": false,
@@ -345,7 +382,9 @@
       "description": "Keys the server signs its manifests with. When given, the launcher only uses a manifest with a valid signature from one of them. See SPEC section 4.2.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["keys"],
+      "required": [
+        "keys"
+      ],
       "properties": {
         "keys": {
           "description": "Ed25519 public keys, base64. More than one lets a server move to a new key.",

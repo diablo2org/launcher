@@ -24,6 +24,7 @@ type Profile struct {
 	Components  []Component `json:"components,omitempty"`
 	Settings    []Setting   `json:"settings,omitempty"`
 	Launch      Launch      `json:"launch,omitempty"`
+	Auth        *Auth       `json:"auth,omitempty"`
 	Report      Report      `json:"report,omitempty"`
 	News        string      `json:"news,omitempty"`
 	Ladder      string      `json:"ladder,omitempty"`
@@ -153,6 +154,29 @@ func (l Launch) SetsGateways() bool {
 	return l.SetGateways == nil || *l.SetGateways
 }
 
+// Auth is how players log in to a server whose realm issues single-use
+// tickets instead of taking typed passwords. "authd" is the login service of
+// jaenster's d2up realm stack: the player logs in once through Discord in the
+// browser, the launcher keeps the refresh token, and before every box it asks
+// for a fresh ticket and hands it to the game in the environment.
+type Auth struct {
+	// Type is the login service. Only "authd" so far.
+	Type string `json:"type"`
+	// URL is the service's base URL, on one of the profile's hosts.
+	URL string `json:"url"`
+	// Realm is the realm's logon address, host or host:port, handed to the
+	// game as D2UP_REALM.
+	Realm string `json:"realm"`
+	// Tunnel is the relay's wss:// base URL, handed to the game as
+	// D2UP_TUNNEL with the tunnel token from each grant. Empty connects
+	// directly.
+	Tunnel string `json:"tunnel,omitempty"`
+	// Channel is the release channel the game reports to the realm.
+	Channel string `json:"channel,omitempty"`
+	// Protocol is the client protocol version the realm accepts.
+	Protocol int `json:"protocol,omitempty"`
+}
+
 // Report is what the server wants in a bug report beyond the launcher's own
 // logs and the game's crash logs.
 type Report struct {
@@ -216,6 +240,14 @@ func (p *Profile) check() error {
 	}
 	for _, c := range p.Channels {
 		urls["channel "+c.ID] = c.Manifest
+	}
+	if p.Auth != nil {
+		// The login service gets the player's refresh token, so it is held
+		// to the same hosts as every download.
+		urls["auth.url"] = p.Auth.URL
+		if p.Launch.SetsGateways() {
+			problems.add("auth: a server with its own login sets the realm itself, so launch.setGateways must be false")
+		}
 	}
 	for _, c := range p.Components {
 		for _, v := range c.Versions {

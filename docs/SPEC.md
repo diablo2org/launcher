@@ -594,6 +594,59 @@ The game runs under Wine, in a prefix of the launcher's own (section 10):
   Windows XP to the exe: on Apple silicon, 1.13c's `Fog.dll` overflows its
   stack at start-up under Wine's default Windows 10.
 
+### 7.2 Servers with their own login
+
+Some realms don't take typed passwords. jaenster's d2up realm stack issues
+single-use **tickets** through its login service, authd, after the player
+logs in with Discord. Such a server declares it:
+
+```jsonc
+"auth": {
+  "type": "authd",
+  "url": "https://hf-api.diablo2.org",
+  "realm": "hf-realm.diablo2.org",
+  "tunnel": "wss://hf-relay.diablo2.org",
+  "channel": "beta",
+  "protocol": 3
+},
+"launch": { "setGateways": false }
+```
+
+- **`type`**: the login service. Only `authd` so far.
+- **`url`**: the service's base URL, on one of the profile's `hosts`, like
+  every other URL: it receives the player's refresh token.
+- **`realm`**: the realm's logon address, `host` or `host:port`.
+- **`tunnel`**: the relay's `wss://` URL, for a realm reached through
+  jaenster's resumable tunnel. Without it the game connects directly.
+- **`channel`**, **`protocol`**: the release channel and client protocol
+  version the game reports to the realm.
+- A server with `auth` sets the realm itself, so `launch.setGateways` must
+  be `false`.
+
+The launcher then:
+
+1. Shows **Log in with Discord** in place of Play until the player has
+   logged in. Logging in opens `<url>/start?nonce=<random>` in the player's
+   browser and polls `<url>/claim?nonce=` until the login finishes there (up
+   to five minutes). It keeps the answer's refresh token in the server's
+   data folder (`login.json`, readable only by the player), and shows the
+   Discord name. Log out forgets it.
+2. On Play, asks for a fresh ticket for **each box**, just before starting
+   it (`POST <url>/refresh`, the refresh token as the body). A ticket is
+   single use and lives minutes, so none is ever cached or shared between
+   boxes. A refresh token the service refuses (401) is forgotten, and the
+   player is asked to log in again.
+3. Starts each box with the login in its **environment**, never on the
+   command line, following d2up's handoff contract version 1:
+   `D2UP_HANDOFF=1`, `D2UP_REALM`, `D2UP_ACCOUNT`, `D2UP_TICKET`, and when
+   present `D2UP_NAME`, `D2UP_CHANNEL`, `D2UP_PROTOCOL`, `D2UP_TUNNEL` and
+   `D2UP_TUNNEL_TOKEN`. Any `D2UP_` variable in the launcher's own
+   environment is dropped first. The game's own code reads them once and
+   removes them.
+
+The game side (logging on with the ticket, the tunnel) is the server's own
+game code; the launcher only hands the login over.
+
 ## 8. Registry
 
 Diablo II reads its Battle.net settings from the current user's registry.
