@@ -184,7 +184,7 @@ func TestStartArgsNativeDLLs(t *testing.T) {
 	if _, overrides := startArgs(box); len(overrides) != 0 {
 		t.Errorf("overrides %q without DLLs in the server folder", overrides)
 	}
-	for _, dll := range []string{"dbghelp.dll", "ddraw.dll", "glide3x.dll"} {
+	for _, dll := range []string{"dbghelp.dll", "DDRAW.DLL", "Glide3x.dll"} {
 		os.WriteFile(filepath.Join(dir, dll), []byte("mz"), 0o644)
 	}
 	if _, overrides := startArgs(box); !slices.Equal(overrides, []string{"dbghelp=n,b", "ddraw=n,b", "glide3x=n,b"}) {

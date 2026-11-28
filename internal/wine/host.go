@@ -125,7 +125,8 @@ func (h *Host) Start(b launch.Box) error {
 			err = nil
 		}
 		slog.Info("box exited", "exe", filepath.Base(b.Exe), "err", err)
-		exited <- uint32(max(cmd.ProcessState.ExitCode(), 0))
+		// -1 is Wine ended by a signal: a failure, not a clean exit.
+		exited <- uint32(cmd.ProcessState.ExitCode())
 	}()
 	// Wine passes on only the low byte of the game's exit code, so its
 	// failures can't be told apart.
@@ -150,7 +151,7 @@ func startArgs(b launch.Box) (args, overrides []string) {
 		if slices.Contains(overrides, dll+"=n,b") {
 			continue
 		}
-		if fi, err := os.Stat(filepath.Join(b.Dir, dll+".dll")); err == nil && fi.Mode().IsRegular() {
+		if hasFileFold(b.Dir, dll+".dll") {
 			overrides = append(overrides, dll+"=n,b")
 		}
 	}
@@ -193,4 +194,22 @@ func (s Setup) readyIn(rt *Runtime, dir string) *Prefix {
 		return nil
 	}
 	return &Prefix{Dir: dir, Runtime: rt, Debug: s.Debug, Log: s.Log}
+}
+
+// hasFileFold reports whether dir holds a regular file called name, in any
+// case: a manifest may ship DDRAW.DLL, and the Unix side is case-sensitive.
+func hasFileFold(dir, name string) bool {
+	if fi, err := os.Stat(filepath.Join(dir, name)); err == nil && fi.Mode().IsRegular() {
+		return true
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, e := range entries {
+		if e.Type().IsRegular() && strings.EqualFold(e.Name(), name) {
+			return true
+		}
+	}
+	return false
 }

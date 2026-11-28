@@ -24,6 +24,9 @@ func TestWatchStart(t *testing.T) {
 	if err := WatchStart(exited(53), true); err == nil || !strings.Contains(err.Error(), "Wine") {
 		t.Errorf("wine: %v", err)
 	}
+	if err := WatchStart(exited(0xFFFFFFFF), true); err == nil || !strings.Contains(err.Error(), "stopped") {
+		t.Errorf("signal: %v", err)
+	}
 	if err := WatchStart(exited(0), false); err != nil {
 		t.Errorf("clean exit: %v", err)
 	}

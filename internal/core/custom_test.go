@@ -123,10 +123,18 @@ func TestServerFolder(t *testing.T) {
 func TestRequiredComponent(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
+	h.m.Servers(ctx)
+	// Turned off while it was optional, then the server made it required.
+	if err := h.m.SetComponent(ctx, "slash", "d2gl", ""); err != nil {
+		t.Fatal(err)
+	}
 	d2gl := h.profile["components"].([]interface{})[1].(map[string]interface{})
 	d2gl["required"], d2gl["default"] = true, "1.3.3"
 	h.list(t)
 	h.m.Servers(ctx)
+	if c, _ := h.m.Choices(ctx, "slash"); c.Components["d2gl"] != "1.3.3" {
+		t.Errorf("required d2gl stored off = %q, want its default", c.Components["d2gl"])
+	}
 
 	if err := h.m.SetComponent(ctx, "slash", "d2gl", ""); err == nil {
 		t.Error("a required component was turned off")

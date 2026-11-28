@@ -118,15 +118,26 @@
 
   $effect(() => {
     const id = info?.id;
+    let stale = false;
     dep = null;
-    if (id) ServerService.DEP(id).then((d) => (dep = d)).catch(() => {});
+    if (id)
+      ServerService.DEP(id)
+        .then((d) => {
+          if (!stale) dep = d;
+        })
+        .catch(() => {});
+    return () => {
+      stale = true;
+    };
   });
 
   async function turnOffDEP() {
     error = "";
     try {
-      await ServerService.TurnOffDEP(info!.id);
-      dep = await ServerService.DEP(info!.id);
+      const id = info!.id;
+      await ServerService.TurnOffDEP(id);
+      const d = await ServerService.DEP(id);
+      if (info?.id === id) dep = d;
     } catch (err) {
       error = errorText(err);
     }

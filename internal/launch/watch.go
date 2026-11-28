@@ -19,6 +19,8 @@ type StartupError struct {
 func (e *StartupError) Error() string {
 	repair := "Use Verify files in the server's settings to repair it, then press Play again."
 	switch {
+	case e.Code == 0xFFFFFFFF:
+		return "The game was stopped as it started. Press Play again; if it keeps happening, the launcher log has the details."
 	case e.Wine:
 		return fmt.Sprintf("The game closed as it started (exit code %d). %s If it keeps happening, the launcher log has Wine's output.", e.Code, repair)
 	case e.Code == 0xC0000135:
