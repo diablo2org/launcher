@@ -356,7 +356,9 @@
                 value={(data.choices.components ?? {})[c.id] ?? ""}
                 onchange={(e) => run(() => ServerService.SetComponent(info!.id, c.id, e.currentTarget.value))}
               >
-                <option value="">Off</option>
+                {#if !c.required}
+                  <option value="">Off</option>
+                {/if}
                 {#each c.versions ?? [] as v (v.id)}
                   <option value={v.id}>{v.id}</option>
                 {/each}

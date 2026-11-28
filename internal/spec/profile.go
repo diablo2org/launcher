@@ -104,13 +104,17 @@ type Channel struct {
 
 // Component is an optional layer the player turns on per server.
 type Component struct {
-	ID        string             `json:"id"`
-	Name      string             `json:"name"`
-	Kind      string             `json:"kind,omitempty"`
-	Default   string             `json:"default,omitempty"`
-	Flags     []string           `json:"flags,omitempty"`
-	Conflicts []string           `json:"conflicts,omitempty"`
-	Versions  []ComponentVersion `json:"versions"`
+	ID        string   `json:"id"`
+	Name      string   `json:"name"`
+	Kind      string   `json:"kind,omitempty"`
+	Default   string   `json:"default,omitempty"`
+	Flags     []string `json:"flags,omitempty"`
+	Conflicts []string `json:"conflicts,omitempty"`
+	// Required components are always on: the player picks a version or
+	// Custom, never off. Such a component needs a default and can't conflict
+	// with anything.
+	Required bool               `json:"required,omitempty"`
+	Versions []ComponentVersion `json:"versions"`
 }
 
 // ComponentVersion is one installable version of a component.
@@ -326,7 +330,19 @@ func (p *Profile) check() error {
 			problems.add("component %q: default %q is not one of its versions", c.ID, c.Default)
 		}
 
+		if c.Required {
+			if c.Default == "" {
+				problems.add("component %q is required, so it needs a default", c.ID)
+			}
+			if len(c.Conflicts) > 0 {
+				problems.add("component %q is required, so it can't conflict with anything", c.ID)
+			}
+		}
+
 		for _, other := range c.Conflicts {
+			if other != c.ID && requiredComponent(p, other) {
+				problems.add("component %q conflicts with %q, which is required", c.ID, other)
+			}
 			switch {
 			case other == c.ID:
 				problems.add("component %q conflicts with itself", c.ID)
@@ -446,6 +462,15 @@ func allowedWSS(rawURL string, hosts []string) bool {
 	for _, h := range hosts {
 		if strings.EqualFold(u.Hostname(), h) {
 			return true
+		}
+	}
+	return false
+}
+
+func requiredComponent(p *Profile, id string) bool {
+	for _, c := range p.Components {
+		if c.ID == id {
+			return c.Required
 		}
 	}
 	return false

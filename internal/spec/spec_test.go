@@ -148,6 +148,28 @@ func TestProfileProblems(t *testing.T) {
 			"is not one of its versions",
 		},
 		{
+			"required without a default",
+			func(d map[string]interface{}) { components(d)[1].(map[string]interface{})["required"] = true },
+			"needs a default",
+		},
+		{
+			"required with conflicts",
+			func(d map[string]interface{}) {
+				c := components(d)[0].(map[string]interface{})
+				c["required"] = true
+				c["conflicts"] = []interface{}{components(d)[1].(map[string]interface{})["id"]}
+			},
+			"can't conflict with anything",
+		},
+		{
+			"conflict with a required component",
+			func(d map[string]interface{}) {
+				components(d)[0].(map[string]interface{})["required"] = true
+				components(d)[1].(map[string]interface{})["conflicts"] = []interface{}{components(d)[0].(map[string]interface{})["id"]}
+			},
+			"which is required",
+		},
+		{
 			"conflict with unknown component",
 			func(d map[string]interface{}) {
 				components(d)[1].(map[string]interface{})["conflicts"] = []interface{}{"nope"}
