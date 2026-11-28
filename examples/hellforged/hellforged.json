@@ -4,7 +4,7 @@
   "id": "hellforged",
   "name": "Hellforged",
   "summary": "Diablo II v1.09d gameplay on 1.14d, on a cloud realm with game servers near you.",
-  "version": 3,
+  "version": 5,
   "hosts": [
     "hf-files.diablo2.org",
     "hf-api.diablo2.org",
@@ -45,7 +45,8 @@
       "-txt"
     ],
     "allowedFlags": [
-      "-w"
+      "-ns",
+      "-skiptobnet"
     ],
     "maxInstances": 4,
     "setGateways": false
@@ -72,12 +73,39 @@
           "id": "1.3.3-hf",
           "manifest": "https://hf-files.diablo2.org/d2gl/1.3.3-hf/manifest.json"
         }
-      ]
+      ],
+      "required": true
     }
   ],
   "signing": {
     "keys": [
       "4dE9kIF6XbQhomonIUiTO3UP5VW1D+tRwh+M32WOXHc="
     ]
+  },
+  "settings": [
+    {
+      "id": "nosound",
+      "label": "No sound",
+      "description": "Start the game without sound (-ns).",
+      "group": "Launch",
+      "type": "bool",
+      "target": {
+        "flag": "-ns"
+      }
+    },
+    {
+      "id": "skiptobnet",
+      "label": "Skip to Battle.net",
+      "description": "Go straight to the realm, past the intro and main menu (-skiptobnet).",
+      "group": "Launch",
+      "type": "bool",
+      "target": {
+        "flag": "-skiptobnet"
+      }
+    }
+  ],
+  "links": {
+    "website": "https://hellforged.diablo2.org",
+    "discord": "https://discord.gg/jtBJyHDBxt"
   }
 }

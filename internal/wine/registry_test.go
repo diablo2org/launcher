@@ -178,14 +178,20 @@ func TestCommitKeepsWritesOnFailure(t *testing.T) {
 	}
 }
 
-func TestStartArgsNativeDbghelp(t *testing.T) {
+func TestStartArgsNativeDLLs(t *testing.T) {
 	dir := t.TempDir()
 	box := launch.Box{Args: []string{"-3dfx"}, D2GL: true, Dir: dir}
-	if _, overrides := startArgs(box); slices.Contains(overrides, "dbghelp=n,b") {
-		t.Error("dbghelp override without a dbghelp.dll in the server folder")
+	if _, overrides := startArgs(box); len(overrides) != 0 {
+		t.Errorf("overrides %q without DLLs in the server folder", overrides)
 	}
-	os.WriteFile(filepath.Join(dir, "dbghelp.dll"), []byte("mz"), 0o644)
-	if _, overrides := startArgs(box); !slices.Equal(overrides, []string{"dbghelp=n,b"}) {
-		t.Errorf("overrides = %q, want the server's own dbghelp first", overrides)
+	for _, dll := range []string{"dbghelp.dll", "DDRAW.DLL", "Glide3x.dll"} {
+		os.WriteFile(filepath.Join(dir, dll), []byte("mz"), 0o644)
+	}
+	if _, overrides := startArgs(box); !slices.Equal(overrides, []string{"dbghelp=n,b", "ddraw=n,b", "glide3x=n,b"}) {
+		t.Errorf("Glide mode: overrides = %q, want the server's own DLLs", overrides)
+	}
+	box.Args = nil
+	if _, overrides := startArgs(box); !slices.Equal(overrides, []string{"ddraw=n,b", "dbghelp=n,b", "glide3x=n,b"}) {
+		t.Errorf("DirectDraw mode: overrides = %q, want ddraw once", overrides)
 	}
 }

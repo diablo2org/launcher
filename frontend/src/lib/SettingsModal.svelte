@@ -114,6 +114,35 @@
     }
   }
 
+  let dep = $state<{ supported: boolean; off: boolean } | null>(null);
+
+  $effect(() => {
+    const id = info?.id;
+    let stale = false;
+    dep = null;
+    if (id)
+      ServerService.DEP(id)
+        .then((d) => {
+          if (!stale) dep = d;
+        })
+        .catch(() => {});
+    return () => {
+      stale = true;
+    };
+  });
+
+  async function turnOffDEP() {
+    error = "";
+    try {
+      const id = info!.id;
+      await ServerService.TurnOffDEP(id);
+      const d = await ServerService.DEP(id);
+      if (info?.id === id) dep = d;
+    } catch (err) {
+      error = errorText(err);
+    }
+  }
+
   const maxBoxes = $derived(Math.max(1, profile?.launch?.maxInstances ?? 1));
   const d2glOn = $derived((profile?.components ?? []).some((c) => c.kind === "d2gl" && (data?.choices?.components ?? {})[c.id]));
 
@@ -356,7 +385,9 @@
                 value={(data.choices.components ?? {})[c.id] ?? ""}
                 onchange={(e) => run(() => ServerService.SetComponent(info!.id, c.id, e.currentTarget.value))}
               >
-                <option value="">Off</option>
+                {#if !c.required}
+                  <option value="">Off</option>
+                {/if}
                 {#each c.versions ?? [] as v (v.id)}
                   <option value={v.id}>{v.id}</option>
                 {/each}
@@ -465,6 +496,25 @@
             {data.busy === "verifying" ? "Verifying…" : data.busy === "updating" ? "Repairing…" : "Verify"}
           </button>
         </div>
+
+        {#if dep?.supported}
+          <div class="flex items-center gap-4 border-t border-line py-4">
+            {@render row(
+              "DEP fix",
+              dep.off
+                ? "DEP is off for this game. To undo it, clear it on the Compatibility tab of Game.exe's Properties."
+                : "If the game crashes as it starts, turn off Data Execution Prevention for it. Only this game and your Windows account are affected.",
+              false,
+            )}
+            <button
+              class="title rounded-[3px] border border-edge px-4 py-2 text-[12px] hover:border-muted disabled:opacity-45 disabled:hover:border-edge"
+              disabled={dep.off || data.busy !== ""}
+              onclick={turnOffDEP}
+            >
+              {dep.off ? "DEP fix on" : "Turn off DEP"}
+            </button>
+          </div>
+        {/if}
       {:else}
         {#each groups.find(([n]) => n === tab)?.[1] ?? [] as v (v.setting.id)}
           {@render settingRow(v)}

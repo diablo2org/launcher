@@ -118,14 +118,19 @@ func (h *Host) Start(b launch.Box) error {
 	}
 	// Reaped in the background, so it doesn't linger as a zombie until the
 	// launcher exits.
+	exited := make(chan uint32, 1)
 	go func() {
 		err := cmd.Wait()
 		if errors.Is(err, exec.ErrWaitDelay) {
 			err = nil
 		}
 		slog.Info("box exited", "exe", filepath.Base(b.Exe), "err", err)
+		// -1 is Wine ended by a signal: a failure, not a clean exit.
+		exited <- uint32(cmd.ProcessState.ExitCode())
 	}()
-	return nil
+	// Wine passes on only the low byte of the game's exit code, so its
+	// failures can't be told apart.
+	return launch.WatchStart(exited, true)
 }
 
 // startArgs is a box's flags and extra DLL overrides under Wine.
@@ -137,11 +142,18 @@ func startArgs(b launch.Box) (args, overrides []string) {
 	case !b.D2GL && !hasFlag(args, "-w"):
 		args = append(args, "-w")
 	}
-	// A server that ships its own dbghelp.dll loads its game code through it: 1.14d's Game.exe does
-	// LoadLibrary(".\\dbghelp.dll") for its crash handler (d2up's and Hellforged's clients). Wine has a
-	// built-in dbghelp and prefers it unless told otherwise.
-	if fi, err := os.Stat(filepath.Join(b.Dir, "dbghelp.dll")); err == nil && fi.Mode().IsRegular() {
-		overrides = append(overrides, "dbghelp=n,b")
+	// DLLs the box ships itself must win over Wine's built-in ones, as they do
+	// on Windows. 1.14d's Game.exe loads ".\\dbghelp.dll" for its crash
+	// handler, which is how d2up's and Hellforged's game code gets in, and
+	// imports ddraw.dll, which d2gl replaces (Hellforged checks it is its own
+	// D2GL build even in Glide mode). Wine prefers its own copies of both.
+	for _, dll := range []string{"dbghelp", "ddraw", "glide3x"} {
+		if slices.Contains(overrides, dll+"=n,b") {
+			continue
+		}
+		if hasFileFold(b.Dir, dll+".dll") {
+			overrides = append(overrides, dll+"=n,b")
+		}
 	}
 	return args, overrides
 }
@@ -182,4 +194,22 @@ func (s Setup) readyIn(rt *Runtime, dir string) *Prefix {
 		return nil
 	}
 	return &Prefix{Dir: dir, Runtime: rt, Debug: s.Debug, Log: s.Log}
+}
+
+// hasFileFold reports whether dir holds a regular file called name, in any
+// case: a manifest may ship DDRAW.DLL, and the Unix side is case-sensitive.
+func hasFileFold(dir, name string) bool {
+	if fi, err := os.Stat(filepath.Join(dir, name)); err == nil && fi.Mode().IsRegular() {
+		return true
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, e := range entries {
+		if e.Type().IsRegular() && strings.EqualFold(e.Name(), name) {
+			return true
+		}
+	}
+	return false
 }
