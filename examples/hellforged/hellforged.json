@@ -4,7 +4,7 @@
   "id": "hellforged",
   "name": "Hellforged",
   "summary": "Diablo II v1.09d gameplay on 1.14d, on a cloud realm with game servers near you.",
-  "version": 1,
+  "version": 2,
   "hosts": [
     "hf-files.diablo2.org",
     "hf-api.diablo2.org"
@@ -56,5 +56,27 @@
     "tunnel": "wss://hf-relay.diablo2.org",
     "channel": "beta",
     "protocol": 3
+  },
+  "components": [
+    {
+      "id": "d2gl",
+      "name": "D2GL (Hellforged)",
+      "kind": "d2gl",
+      "default": "1.3.3-hf",
+      "flags": [
+        "-3dfx"
+      ],
+      "versions": [
+        {
+          "id": "1.3.3-hf",
+          "manifest": "https://hf-files.diablo2.org/d2gl/1.3.3-hf/manifest.json"
+        }
+      ]
+    }
+  ],
+  "signing": {
+    "keys": [
+      "4dE9kIF6XbQhomonIUiTO3UP5VW1D+tRwh+M32WOXHc="
+    ]
   }
 }
