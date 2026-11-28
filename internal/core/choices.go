@@ -83,8 +83,12 @@ func (m *Manager) SetComponent(ctx context.Context, id, comp, version string) er
 		return err
 	}
 
-	if !hasComponent(p, comp) {
+	c := component(p, comp)
+	if c == nil {
 		return fmt.Errorf("unknown component %q", comp)
+	}
+	if version == "" && c.Required {
+		return fmt.Errorf("%s is required by %s and can't be turned off", c.Name, p.Name)
 	}
 	if version != "" && version != CustomVersion {
 		if _, err := componentManifestURL(p, comp, version); err != nil {
@@ -114,16 +118,6 @@ func (m *Manager) SetComponent(ctx context.Context, id, comp, version string) er
 	}
 
 	return m.save()
-}
-
-func hasComponent(p *spec.Profile, comp string) bool {
-	for _, c := range p.Components {
-		if c.ID == comp {
-			return true
-		}
-	}
-
-	return false
 }
 
 // SetInstances sets how many boxes to start.
@@ -263,4 +257,13 @@ func (m *Manager) SetSetting(ctx context.Context, id, settingID string, value in
 	srv.Flags = flags
 
 	return m.save()
+}
+
+func component(p *spec.Profile, id string) *spec.Component {
+	for i := range p.Components {
+		if p.Components[i].ID == id {
+			return &p.Components[i]
+		}
+	}
+	return nil
 }

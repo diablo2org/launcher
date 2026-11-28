@@ -543,7 +543,7 @@ func enabled(p *spec.Profile, srv *store.Server, preferD2GL bool) map[string]str
 	out := map[string]string{}
 	for _, c := range p.Components {
 		v, set := srv.Components[c.ID]
-		if !set {
+		if !set || (v == "" && c.Required) {
 			v = c.Default
 		}
 		if v != "" {

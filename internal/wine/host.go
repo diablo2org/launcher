@@ -137,11 +137,18 @@ func startArgs(b launch.Box) (args, overrides []string) {
 	case !b.D2GL && !hasFlag(args, "-w"):
 		args = append(args, "-w")
 	}
-	// A server that ships its own dbghelp.dll loads its game code through it: 1.14d's Game.exe does
-	// LoadLibrary(".\\dbghelp.dll") for its crash handler (d2up's and Hellforged's clients). Wine has a
-	// built-in dbghelp and prefers it unless told otherwise.
-	if fi, err := os.Stat(filepath.Join(b.Dir, "dbghelp.dll")); err == nil && fi.Mode().IsRegular() {
-		overrides = append(overrides, "dbghelp=n,b")
+	// DLLs the box ships itself must win over Wine's built-in ones, as they do
+	// on Windows. 1.14d's Game.exe loads ".\\dbghelp.dll" for its crash
+	// handler, which is how d2up's and Hellforged's game code gets in, and
+	// imports ddraw.dll, which d2gl replaces (Hellforged checks it is its own
+	// D2GL build even in Glide mode). Wine prefers its own copies of both.
+	for _, dll := range []string{"dbghelp", "ddraw", "glide3x"} {
+		if slices.Contains(overrides, dll+"=n,b") {
+			continue
+		}
+		if fi, err := os.Stat(filepath.Join(b.Dir, dll+".dll")); err == nil && fi.Mode().IsRegular() {
+			overrides = append(overrides, dll+"=n,b")
+		}
 	}
 	return args, overrides
 }

@@ -499,6 +499,10 @@ renderer, an HD mod. Each version of a component has its own manifest.
 - **`flags`**: launch flags the component needs, added automatically while it
   is on.
 - **`conflicts`**: component ids that cannot be on at the same time.
+- **`required`**: the component is always on, for a server whose game code
+  needs it (such as a mod that draws its menus through its own D2GL build).
+  The player can pick any of its versions or Custom, but not turn it off. A
+  required component needs a `default` and can't take part in `conflicts`.
 - **`kind`** lets the launcher offer extra built-in behaviour for well-known
   components:
   - `d2gl`: per-box renderer profiles for multiboxing. With them on, the

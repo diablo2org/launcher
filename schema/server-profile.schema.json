@@ -260,6 +260,10 @@
             },
             "uniqueItems": true
           },
+          "required": {
+            "type": "boolean",
+            "default": false
+          },
           "conflicts": {
             "type": "array",
             "items": {

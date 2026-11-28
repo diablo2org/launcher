@@ -119,3 +119,22 @@ func TestServerFolder(t *testing.T) {
 		t.Errorf("ServerFolder = %q, %v", dir, err)
 	}
 }
+
+func TestRequiredComponent(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	d2gl := h.profile["components"].([]interface{})[1].(map[string]interface{})
+	d2gl["required"], d2gl["default"] = true, "1.3.3"
+	h.list(t)
+	h.m.Servers(ctx)
+
+	if err := h.m.SetComponent(ctx, "slash", "d2gl", ""); err == nil {
+		t.Error("a required component was turned off")
+	}
+	if c, _ := h.m.Choices(ctx, "slash"); c.Components["d2gl"] != "1.3.3" {
+		t.Errorf("required d2gl = %q, want its default", c.Components["d2gl"])
+	}
+	if err := h.m.SetComponent(ctx, "slash", "d2gl", CustomVersion); err != nil {
+		t.Errorf("custom refused for a required component: %v", err)
+	}
+}
