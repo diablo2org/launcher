@@ -129,16 +129,16 @@
   },
   "branding": {
     "logo": {
-      "url": "https://hf-files.diablo2.org/branding/wordmark.png",
-      "sha256": "2bbe1dc4b8d8b9a2271e49a96215db4d201ad8d9529577997a6540cc37d67a54"
+      "url": "https://hf-files.diablo2.org/branding/wordmark-2.png",
+      "sha256": "d6d54056a04311ad19c12ee1bfa11aca8ee9d59aed25fcadbfe7a19efe7ee141"
     },
     "icon": {
       "url": "https://hf-files.diablo2.org/branding/logo.png",
       "sha256": "6980dea10c4c744de0ca261a36f60abaa87eaf6ea9b23def2daeec042a6069aa"
     },
     "background": {
-      "url": "https://hf-files.diablo2.org/branding/background.jpg",
-      "sha256": "a305bf03ed455efce313d7ff1b52278dcade4e04de6c576b72c42523dbb96c58"
+      "url": "https://hf-files.diablo2.org/branding/background-2.jpg",
+      "sha256": "2f4e11612a1b4e01f578c2534e6d02a51e80d8a0a80f663146a024944228066e"
     },
     "accent": "#e0731f"
   }
