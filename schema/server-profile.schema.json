@@ -79,6 +79,9 @@
         "logo": {
           "$ref": "#/$defs/asset"
         },
+        "icon": {
+          "$ref": "#/$defs/asset"
+        },
         "background": {
           "$ref": "#/$defs/asset"
         },

@@ -47,7 +47,10 @@ type Links struct {
 
 // Branding is how the server's tab looks.
 type Branding struct {
-	Logo       *Asset `json:"logo,omitempty"`
+	Logo *Asset `json:"logo,omitempty"`
+	// Icon is a square mark for small places (the server bar, the catalog);
+	// without one they show the logo.
+	Icon       *Asset `json:"icon,omitempty"`
 	Background *Asset `json:"background,omitempty"`
 	Accent     string `json:"accent,omitempty"`
 	// BackgroundHasLogo means the background art already shows the logo, so

@@ -96,9 +96,9 @@
       class:opacity-0={!active}
       aria-hidden="true"
     ></span>
-    {#if data.branding.logo}
+    {#if data.branding.icon || data.branding.logo}
       <img
-        src={data.branding.logo}
+        src={data.branding.icon || data.branding.logo}
         alt=""
         draggable="false"
         class="h-10 w-10 object-contain opacity-80 transition-opacity group-hover:opacity-100"

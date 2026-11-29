@@ -12,6 +12,7 @@ import (
 // Size limits for branding images, from docs/SPEC.md section 3.
 var assetLimits = map[string]int{
 	"logo":       512 << 10,
+	"icon":       256 << 10,
 	"background": 3 << 20,
 }
 
@@ -27,6 +28,8 @@ func (m *Manager) Asset(ctx context.Context, id, which string) ([]byte, error) {
 	switch which {
 	case "logo":
 		a = p.Branding.Logo
+	case "icon":
+		a = p.Branding.Icon
 	case "background":
 		a = p.Branding.Background
 	default:

@@ -23,9 +23,9 @@
   // Logos for every listed server, fetched once.
   $effect(() => {
     for (const s of app.servers) {
-      if (s.profile?.branding?.logo) {
+      if (s.profile?.branding?.logo || s.profile?.branding?.icon) {
         const d = app.server(s.id);
-        if (!d.branding.logo) d.loadBranding();
+        if (!d.branding.logo && !d.branding.icon) d.loadBranding();
       }
     }
   });
@@ -51,8 +51,8 @@
       <li class="flex flex-col rounded border border-line bg-panel/90 p-4">
         <div class="flex items-start gap-3">
           <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded bg-raised">
-            {#if data.branding.logo}
-              <img src={data.branding.logo} alt="" class="h-10 w-10 object-contain" />
+            {#if data.branding.icon || data.branding.logo}
+              <img src={data.branding.icon || data.branding.logo} alt="" class="h-10 w-10 object-contain" />
             {:else}
               <span class="title text-sm">{(s.profile?.name ?? s.id).slice(0, 2).toUpperCase()}</span>
             {/if}

@@ -349,6 +349,7 @@ func logged(action, server string, err error) error {
 // Branding is a server's images as data URLs, ready for the page.
 type Branding struct {
 	Logo       string `json:"logo"`
+	Icon       string `json:"icon"`
 	Background string `json:"background"`
 }
 
@@ -359,6 +360,9 @@ func (s *ServerService) Branding(ctx context.Context, id string) Branding {
 
 	if data, err := s.m.Asset(ctx, id, "logo"); err == nil {
 		b.Logo = dataURL(data)
+	}
+	if data, err := s.m.Asset(ctx, id, "icon"); err == nil {
+		b.Icon = dataURL(data)
 	}
 	if data, err := s.m.Asset(ctx, id, "background"); err == nil {
 		b.Background = dataURL(data)

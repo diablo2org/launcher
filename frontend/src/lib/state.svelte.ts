@@ -43,7 +43,7 @@ function remember(id: string) {
 // between pinned servers shows the last known state at once and refreshes
 // in the background.
 export class ServerData {
-  branding = $state<Branding>({ logo: "", background: "" });
+  branding = $state<Branding>({ logo: "", icon: "", background: "" });
   status = $state<Status | null>(null);
   news = $state<NewsItem[] | null>(null);
   ladder = $state<Ladder | null>(null);

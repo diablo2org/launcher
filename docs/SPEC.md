@@ -218,6 +218,8 @@ manifests must not ship a file it lists.
   Community tab opens `discord`, else `forum`, else `website`.
 - **`branding`**:
   - `logo`: PNG or WebP, at most 512 KB, square or wide.
+  - `icon`: PNG or WebP, at most 256 KB, square, for small places: the server bar and the
+    catalog. Without one they show the logo, so a wide logo wants an icon.
   - `background`: JPEG or WebP, at most 3 MB, 16:9, at least 1280x720.
   - `accent`: a `#rrggbb` colour used for buttons and highlights. The launcher
     MAY adjust it for contrast.

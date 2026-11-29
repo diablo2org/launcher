@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { Browser } from "@wailsio/runtime";
   import { untrack } from "svelte";
   import { ServerService } from "../../bindings/github.com/diablo2org/launcher/internal/app";
   import type { Login, ServerInfo } from "../../bindings/github.com/diablo2org/launcher/internal/core";
@@ -102,19 +101,29 @@
 </script>
 
 <div class="flex h-full">
-  <div class="relative flex min-w-0 flex-1 flex-col">
-    <div class="flex flex-1 items-start justify-center pt-8">
+  <div class="relative flex min-w-0 flex-1 flex-col px-12 pt-10 pb-8">
+    <div class="flex flex-col items-start gap-6">
       {#if profile?.branding?.backgroundHasLogo && data.branding.background}
         <!-- The server's art already shows its logo. -->
       {:else if data.branding.logo}
-        <img src={data.branding.logo} alt={profile?.name ?? ""} class="max-h-64 max-w-[260px] object-contain drop-shadow-[0_4px_24px_rgba(0,0,0,0.8)]" />
+        <img
+          src={data.branding.logo}
+          alt={profile?.name ?? ""}
+          class="max-h-32 max-w-[min(520px,100%)] object-contain object-left drop-shadow-[0_4px_24px_rgba(0,0,0,0.8)]"
+        />
       {:else}
-        <h1 class="title mt-16 text-4xl drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">{profile?.name ?? info.id}</h1>
+        <h1 class="title text-4xl drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">{profile?.name ?? info.id}</h1>
       {/if}
+      {#if profile?.summary}
+        <p class="max-w-[520px] text-[14px] text-date drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">{profile.summary}</p>
+      {/if}
+      <ServerLinks links={profile?.links} />
     </div>
 
+    <div class="flex-1"></div>
+
     {#if data.copyBytes > 0}
-      <div class="mx-8 mb-4 rounded border border-edge bg-panel/95 p-4" role="alertdialog" aria-label="Copy game archives">
+      <div class="mb-4 rounded-md border border-edge bg-panel/95 p-4" role="alertdialog" aria-label="Copy game archives">
         <p class="text-[13px] text-title">
           The game archives can't be linked into this server's folder, so they need copying. This uses {bytes(data.copyBytes)} of disk space.
         </p>
@@ -125,33 +134,34 @@
       </div>
     {/if}
 
-    <div class="shrink-0 px-12">
-      <ServerLinks links={profile?.links} />
-    </div>
-
-    <div class="flex h-[120px] shrink-0 items-end gap-8 px-12 pb-6">
-      <div class="min-w-0 flex-1 pb-3">
-        {#if data.busy === "updating"}
-          <div class="mb-3 h-2 overflow-hidden rounded-[3px] border border-black bg-track" role="progressbar" aria-valuenow={Math.round(percent)} aria-valuemin="0" aria-valuemax="100">
-            <div class="h-full bg-accent transition-[width] duration-200" style:width={`${percent}%`}></div>
-          </div>
-        {/if}
-        <p class="truncate text-[15px] text-title" class:!text-bad={!!status?.error || !!data.error} title={data.error || message}>
-          {data.error || message}
-        </p>
-        {#if data.busy === "updating" && data.progress}
-          <p class="mt-1 text-[12px] text-muted">{bytes(data.progress.done)} of {bytes(data.progress.total)}</p>
-        {:else if customNames.length}
-          <p class="mt-1 text-[12px] text-[#d9b77a]" title="Your own files; not supported by {profile?.name}. Change in Settings, Game.">
-            Custom: {customNames.join(", ")}
+    <div class="relative overflow-hidden rounded-md border border-line bg-ink/75 shadow-[0_8px_40px_rgba(0,0,0,0.6)] backdrop-blur-sm">
+      {#if data.busy === "updating"}
+        <div class="absolute inset-x-0 top-0 h-1 bg-track" role="progressbar" aria-valuenow={Math.round(percent)} aria-valuemin="0" aria-valuemax="100">
+          <div class="h-full bg-accent transition-[width] duration-200" style:width={`${percent}%`}></div>
+        </div>
+      {/if}
+      <div class="flex items-center gap-6 px-6 py-5">
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-[15px] text-title" class:!text-bad={!!status?.error || !!data.error} title={data.error || message}>
+            {data.error || message}
           </p>
-        {/if}
-      </div>
+          {#if data.busy === "updating" && data.progress}
+            <p class="mt-1 text-[12px] text-muted">{bytes(data.progress.done)} of {bytes(data.progress.total)}</p>
+          {:else if customNames.length}
+            <p class="mt-1 text-[12px] text-[#d9b77a]" title="Your own files; not supported by {profile?.name}. Change in Settings, Game.">
+              Custom: {customNames.join(", ")}
+            </p>
+          {:else if login?.needed && login.loggedIn}
+            <p class="mt-1 truncate text-[12px] text-muted" title="Logged in as {login.name}">
+              Logged in as <span class="text-date">{login.name}</span> ·
+              <button class="underline decoration-line underline-offset-2 hover:!text-title" disabled={data.busy !== ""} onclick={logOut}>Log out</button>
+            </p>
+          {/if}
+        </div>
 
-      <div class="flex w-[272px] shrink-0 flex-col gap-2">
         {#if channels.length > 1 && data.choices}
           <select
-            class="h-9 w-full rounded-[3px] border border-edge bg-panel/95 px-3 text-[12px] font-bold text-title"
+            class="h-12 w-40 shrink-0 rounded-[3px] border border-edge bg-panel px-3 text-[12px] font-bold text-title"
             aria-label="Channel"
             value={data.choices.channel}
             disabled={data.busy !== ""}
@@ -162,8 +172,9 @@
             {/each}
           </select>
         {/if}
+
         <button
-          class="title h-12 w-full rounded-[3px] bg-accent text-[15px] !text-white shadow-[0_0_24px_rgba(0,0,0,0.6)] transition hover:brightness-125 disabled:opacity-60 disabled:hover:brightness-100"
+          class="title h-12 w-56 shrink-0 rounded-[3px] bg-accent text-[15px] tracking-wide !text-white shadow-[0_0_24px_rgba(0,0,0,0.5)] transition hover:brightness-110 disabled:opacity-60 disabled:hover:brightness-100"
           disabled={!action || data.busy !== "" || data.checking || loggingIn}
           onclick={() => action?.run()}
         >
@@ -179,61 +190,15 @@
             {action?.label ?? "…"}
           {/if}
         </button>
-        {#if login?.needed && login.loggedIn}
-          <p class="truncate text-right text-[11px] text-muted" title="Logged in as {login.name}">
-            Logged in as <span class="text-title">{login.name}</span> ·
-            <button class="underline hover:!text-title" disabled={data.busy !== ""} onclick={logOut}>Log out</button>
-          </p>
-        {/if}
       </div>
     </div>
   </div>
 
-  <aside class="relative flex w-[350px] shrink-0 flex-col border-l border-line bg-ink/40">
-    <div class="min-h-0 flex-1">
-      <NewsList {data} />
-    </div>
-    {#if app.update}
-      {@const u = app.launcherUpdate}
-      <div class="absolute right-4 bottom-3 flex items-center gap-3 text-[10px]">
-        {#if app.updateError}
-          <span class="text-bad" title={app.updateError}>Update failed</span>
-        {/if}
-        {#if u}
-          <span class="title !text-date" role="status">
-            {u.total && u.done >= u.total ? "Starting installer…" : `Downloading ${app.update.version} · ${u.total ? Math.floor((u.done / u.total) * 100) : 0}%`}
-          </span>
-        {:else if app.update.installer}
-          <button
-            class="title !text-date hover:!text-title"
-            title={`Downloads the ${app.update.version} installer (${bytes(app.update.installer.size)}), checks it, and runs it. The launcher closes while it installs.`}
-            onclick={() => app.installUpdate()}
-          >
-            Update to {app.update.version}
-          </button>
-          <button class="title !text-muted hover:!text-title" title="What's new" aria-label="What's new" onclick={() => Browser.OpenURL(app.update!.url)}>↗</button>
-        {:else if app.update.download}
-          <!-- macOS and Linux: the new package downloads in the browser, to install as the first. -->
-          <button
-            class="title !text-date hover:!text-title"
-            title={`Downloads ${app.update.version} in your browser. Install it as you did this one.`}
-            onclick={() => Browser.OpenURL(app.update!.download)}
-          >
-            Download {app.update.version}
-          </button>
-          <button class="title !text-muted hover:!text-title" title="What's new" aria-label="What's new" onclick={() => Browser.OpenURL(app.update!.url)}>↗</button>
-        {:else}
-          <button
-            class="title !text-date hover:!text-title"
-            title="A newer launcher is available. Opens the download page."
-            onclick={() => Browser.OpenURL(app.update!.url)}
-          >
-            {app.update.version} available ↗
-          </button>
-        {/if}
+  {#if profile?.news}
+    <aside class="relative flex w-[340px] shrink-0 flex-col border-l border-line bg-ink/60 backdrop-blur-sm">
+      <div class="min-h-0 flex-1">
+        <NewsList {data} />
       </div>
-    {:else}
-      <p class="title absolute right-4 bottom-3 text-[10px] !text-muted">{app.version}</p>
-    {/if}
-  </aside>
+    </aside>
+  {/if}
 </div>
