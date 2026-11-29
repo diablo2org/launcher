@@ -148,7 +148,7 @@
       "id": "slashdiablo",
       "name": "SlashDiablo",
       "summary": "Classic 1.13c ladder, running since 2012.",
-      "version": 2,
+      "version": 3,
       "minLauncher": "0.1.0",
       "links": {
         "website": "https://slashdiablo.net",
@@ -162,7 +162,11 @@
         "icon": {
           "url": "https://slashdiablo.net/apple-icon.png"
         },
-        "accent": "#8f3131"
+        "accent": "#8f3131",
+        "background": {
+          "url": "https://files.diablo2.org/slashdiablo/background.jpg",
+          "sha256": "9447ec78da37de59b11538442fc47a3c8921b086f71b36985486c474ddea614c"
+        }
       },
       "hosts": [
         "files.diablo2.org",
