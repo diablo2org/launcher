@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -391,5 +392,21 @@ func TestOutputRealCapture(t *testing.T) {
 	}
 	if err := out.err(errors.New("exit status 1")); !errors.Is(err, ErrDownload) {
 		t.Errorf("err = %v", err)
+	}
+}
+
+func TestCacheFor(t *testing.T) {
+	// VolumeName is empty off Windows, so only the same-drive case shows here.
+	if dir, local := cacheFor("/games/Diablo II", "/home/me/.cache/legacy-dl"); local || dir != filepath.Clean("/home/me/.cache/legacy-dl") {
+		t.Errorf("same drive: %s %v", dir, local)
+	}
+	if runtime.GOOS != "windows" {
+		return
+	}
+	if dir, local := cacheFor(`D:\Games\Diablo II`, `C:\Users\me\AppData\Local\cache`); !local || dir != `D:\Games\.d2-launcher-cache` {
+		t.Errorf("other drive: %s %v", dir, local)
+	}
+	if _, local := cacheFor(`c:\Games\Diablo II`, `C:\Users\me\AppData\Local\cache`); local {
+		t.Error("drive letters differ only in case")
 	}
 }

@@ -206,11 +206,12 @@ func (in Installer) Install(ctx context.Context, o Options, progress func(Progre
 	if err := os.WriteFile(filepath.Join(o.BaseDir, marker), nil, 0o644); err != nil {
 		return Result{}, err
 	}
-	if err := os.MkdirAll(in.CacheDir, 0o755); err != nil {
+	cacheDir, local := cacheFor(o.BaseDir, in.CacheDir)
+	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
 		return Result{}, err
 	}
 
-	dir, game, cache := workDir(o.BaseDir, in.CacheDir)
+	dir, game, cache := workDir(o.BaseDir, cacheDir)
 	cmd := exec.Command(in.Exe, args(o, game)...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "BLIZZARD_LEGACY_DL_CACHE="+cache)
@@ -246,7 +247,25 @@ func (in Installer) Install(ctx context.Context, o Options, progress func(Progre
 	}
 
 	os.Remove(filepath.Join(o.BaseDir, marker))
+	if local {
+		// Only this install used it; the shared cache is where later ones look.
+		os.RemoveAll(cacheDir)
+	}
 	return res, nil
+}
+
+// cacheFor is the download cache an install into game uses: the shared one,
+// unless game is on another drive. legacy-dl fails on Windows with
+// BadPathName when it's given an absolute game path (workDir can only make
+// both paths relative when they share a drive), so then the download goes to
+// a cache beside the game folder, on its drive, and is removed once the
+// install succeeds. local reports that.
+func cacheFor(game, shared string) (dir string, local bool) {
+	game, shared = filepath.Clean(game), filepath.Clean(shared)
+	if strings.EqualFold(filepath.VolumeName(game), filepath.VolumeName(shared)) {
+		return shared, false
+	}
+	return filepath.Join(filepath.Dir(game), ".d2-launcher-cache"), true
 }
 
 // run runs cmd, killing it and anything it started if ctx is cancelled.
