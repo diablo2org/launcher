@@ -136,11 +136,11 @@ func main() {
 		OpenURL:    func(url string) error { return a.Browser.OpenURL(url) },
 		ShowFile:   func(path string) error { return a.Env.OpenFileManager(path, true) },
 		SaveFile: func(title, name string) (string, error) {
-			return a.Dialog.SaveFile().
+			return dialogResult(a.Dialog.SaveFile().
 				SetMessage(title).
 				SetFilename(name).
 				AddFilter("Zip files", "*.zip").
-				PromptForSingleSelection()
+				PromptForSingleSelection())
 		},
 		Emit: func(name string, data any) { a.Event.Emit(name, data) },
 		Focus: func() {
@@ -151,11 +151,11 @@ func main() {
 			}
 		},
 		PickFolder: func(title string) (string, error) {
-			return a.Dialog.OpenFile().
+			return dialogResult(a.Dialog.OpenFile().
 				SetTitle(title).
 				CanChooseDirectories(true).
 				CanChooseFiles(false).
-				PromptForSingleSelection()
+				PromptForSingleSelection())
 		},
 	}
 
@@ -309,4 +309,15 @@ func baseInstaller(root string) core.BaseInstaller {
 	b.Exe = exe
 
 	return b
+}
+
+// dialogResult turns a dialog the player closed into "", which callers take
+// as cancelled. On Windows Wails reports that as an error, "cancelled by
+// user" (its internal go-common-file-dialog ErrorCancelled), which the
+// launcher showed as a failure.
+func dialogResult(path string, err error) (string, error) {
+	if err != nil && err.Error() == "cancelled by user" {
+		return "", nil
+	}
+	return path, err
 }

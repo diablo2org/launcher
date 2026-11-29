@@ -179,6 +179,13 @@ var (
 // unfinished install can be resumed into a folder that's no longer empty.
 const marker = ".launcher-installing"
 
+// Unfinished reports whether dir holds an install of ours that didn't finish,
+// which installing into it again resumes.
+func Unfinished(dir string) bool {
+	_, err := os.Stat(filepath.Join(dir, marker))
+	return err == nil
+}
+
 // Result is what a finished install has to say.
 type Result struct {
 	// Warnings are legacy-dl's notes on the keys, such as one that doesn't

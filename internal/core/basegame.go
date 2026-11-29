@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/user"
+	"path/filepath"
 	"strings"
 
 	"github.com/diablo2org/launcher/internal/basegame"
@@ -53,7 +54,7 @@ func (m *Manager) BaseSetup() BaseSetup {
 	s := BaseSetup{
 		Available:      b.reason() == "",
 		Unavailable:    b.reason(),
-		DefaultDir:     b.DefaultDir,
+		DefaultDir:     suggestDir(m.Base(), b.DefaultDir),
 		Versions:       basegame.Versions,
 		DefaultVersion: basegame.DefaultVersion,
 		Owner:          ownerName(),
@@ -63,6 +64,21 @@ func (m *Manager) BaseSetup() BaseSetup {
 	}
 
 	return s
+}
+
+// suggestDir is the folder to suggest installing into. With a Diablo II
+// folder already set, it's beside that one, on the same drive, rather than
+// in the launcher's own data folder; an install there that didn't finish is
+// suggested itself, so installing again resumes it.
+func suggestDir(base, fallback string) string {
+	if base == "" {
+		return fallback
+	}
+	base = filepath.Clean(base)
+	if basegame.Unfinished(base) {
+		return base
+	}
+	return filepath.Join(filepath.Dir(base), "Diablo II (Launcher)")
 }
 
 // ownerName is the user's name on this computer, for the owner field.

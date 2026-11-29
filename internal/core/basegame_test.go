@@ -52,7 +52,7 @@ echo "the game is in $game" >&2
 	})
 
 	s := h.m.BaseSetup()
-	if !s.Available || s.DefaultDir != filepath.Join(root, "Diablo II") || s.Owner == "" {
+	if !s.Available || s.DefaultDir != suggestDir(h.m.Base(), filepath.Join(root, "Diablo II")) || s.Owner == "" {
 		t.Fatalf("setup %+v", s)
 	}
 
@@ -104,5 +104,21 @@ for a in d2data d2sfx d2speech d2exp; do echo mpq > "$game/$a.mpq"; done
 	}
 	if h.m.Base() != base {
 		t.Errorf("base = %q, want the new install kept", h.m.Base())
+	}
+}
+
+func TestSuggestDir(t *testing.T) {
+	if got := suggestDir("", "/data/Diablo II"); got != "/data/Diablo II" {
+		t.Errorf("no base: %s", got)
+	}
+	games := t.TempDir()
+	base := filepath.Join(games, "Diablo II")
+	if got, want := suggestDir(base, "/data/Diablo II"), filepath.Join(games, "Diablo II (Launcher)"); got != want {
+		t.Errorf("base set: %s, want %s", got, want)
+	}
+	os.MkdirAll(base, 0o755)
+	os.WriteFile(filepath.Join(base, ".launcher-installing"), nil, 0o644)
+	if got := suggestDir(base, "/data/Diablo II"); got != base {
+		t.Errorf("unfinished install: %s, want %s", got, base)
 	}
 }
