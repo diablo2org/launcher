@@ -116,7 +116,7 @@ func TestArgs(t *testing.T) {
 	o := options("/games/Diablo II").Normalise()
 	got := args(o, "Diablo II")
 	want := []string{
-		"install", "D2XP", "1.13c",
+		"install", "D2XP", "1.14d",
 		"--game", "Diablo II",
 		"--jobs", "8",
 		"--os", "WIN", "--platform", "win32",

@@ -67,7 +67,7 @@ func PlaceBaseFiles(base, serverDir string, files []spec.BaseFile) error {
 			}
 		}
 		// The source was checked, but check what actually landed.
-		if sum, err := fileSHA256(dst); err != nil || !strings.EqualFold(sum, f.SHA256) {
+		if sum, err := fileSHA256(dst); err != nil || !f.Accepts(sum) {
 			os.Remove(dst)
 			if err != nil {
 				return fmt.Errorf("%s: %w", f.Path, err)
@@ -97,7 +97,7 @@ func BaseFilesToPlace(base, serverDir string, files []spec.BaseFile) ([]string, 
 		if fi, err := os.Lstat(dst); err != nil || !fi.Mode().IsRegular() {
 			todo = append(todo, f.Path)
 		} else if dstInfo, _ := os.Stat(dst); !os.SameFile(srcInfo, dstInfo) {
-			if sum, err := fileSHA256(dst); err != nil || !strings.EqualFold(sum, f.SHA256) {
+			if sum, err := fileSHA256(dst); err != nil || !f.Accepts(sum) {
 				todo = append(todo, f.Path)
 			}
 		}
@@ -118,7 +118,7 @@ func baseSource(base string, f spec.BaseFile) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("%s: %w", f.Path, err)
 	}
-	if !strings.EqualFold(sum, f.SHA256) {
+	if !f.Accepts(sum) {
 		return "", &BaseFileError{Path: f.Path}
 	}
 	return src, nil
@@ -157,7 +157,7 @@ func placed(serverDir string, f spec.BaseFile, srcInfo os.FileInfo) (string, boo
 			if dstInfo, err := os.Stat(existing); err == nil && os.SameFile(srcInfo, dstInfo) {
 				return dst, true, nil
 			}
-			if sum, err := fileSHA256(existing); err == nil && strings.EqualFold(sum, f.SHA256) {
+			if sum, err := fileSHA256(existing); err == nil && f.Accepts(sum) {
 				return dst, true, nil
 			}
 		}

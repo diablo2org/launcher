@@ -18,7 +18,7 @@ func TestBaseSetupUnavailable(t *testing.T) {
 	if s.Available || s.Unavailable == "" {
 		t.Errorf("no installer, but %+v", s)
 	}
-	if s.DefaultVersion != "1.13c" || len(s.Versions) == 0 {
+	if s.DefaultVersion != "1.14d" || len(s.Versions) == 0 {
 		t.Errorf("versions %q, default %q", s.Versions, s.DefaultVersion)
 	}
 

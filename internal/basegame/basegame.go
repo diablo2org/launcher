@@ -23,7 +23,10 @@ import (
 )
 
 // DefaultVersion is the version installed unless the player picks another.
-const DefaultVersion = "1.13c"
+// The ten base archives are the same from 1.07 to 1.14d, servers on older
+// versions ship their own executables, and the launcher corrects the two
+// archives a pre-1.14 Storm.dll can't read, so the newest serves them all.
+const DefaultVersion = "1.14d"
 
 // Versions are the versions the launcher offers, newest first, written as
 // server profiles write game.version. Each is a Lord of Destruction patch

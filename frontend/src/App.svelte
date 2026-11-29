@@ -1,6 +1,7 @@
 <script lang="ts">
   import AddLinkModal from "./lib/AddLinkModal.svelte";
   import Catalog from "./lib/Catalog.svelte";
+  import GetDiablo from "./lib/GetDiablo.svelte";
   import LadderView from "./lib/LadderView.svelte";
   import LaunchView from "./lib/LaunchView.svelte";
   import ProfileChecker from "./lib/ProfileChecker.svelte";
@@ -81,6 +82,17 @@
         <ProfileChecker />
       {:else if app.page === "wine"}
         <WineSetupPage />
+      {:else if app.page === "install"}
+        <div class="h-full overflow-y-auto">
+          <GetDiablo
+            fromSettings
+            picked={app.favourites.map((id) => app.info(id)).filter((s) => s !== undefined)}
+            onBack={() => (app.page = app.selected ? "launch" : "catalog")}
+            onFinish={async () => {
+              app.page = app.selected ? "launch" : "catalog";
+            }}
+          />
+        </div>
       {:else if app.current?.profile}
         {#key app.selected}
           {#if app.page === "ladder"}

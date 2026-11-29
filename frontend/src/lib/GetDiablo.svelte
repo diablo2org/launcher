@@ -14,7 +14,14 @@
   // The "Get Diablo II" steps of the welcome screen: install the game, or
   // use the one already installed; then, for an install, the CD keys and
   // the install itself.
-  let { picked, onBack, onFinish }: { picked: ServerInfo[]; onBack: () => void; onFinish: () => Promise<void> } = $props();
+  // fromSettings: opened from Settings to install a(nother) copy, so it
+  // starts on "Install Diablo II for me" even when a game is already set.
+  let {
+    picked,
+    onBack,
+    onFinish,
+    fromSettings = false,
+  }: { picked: ServerInfo[]; onBack: () => void; onFinish: () => Promise<void>; fromSettings?: boolean } = $props();
 
   let setup = $state<BaseSetup | null>(null);
   let step = $state<"choose" | "keys" | "progress">("choose");
@@ -45,10 +52,20 @@
   const first = $derived(picked[0]);
   const firstData = $derived(first ? app.server(first.id) : null);
 
-  // Pre-1.14 and 1.14 clients differ in their archives, so a server only
-  // runs on a base of its own family.
+  // The base archives are the same in every version, and the launcher
+  // corrects the two a pre-1.14 Storm.dll can't read for servers it links
+  // them into. What doesn't work: a pre-1.14 server that reads the base
+  // archives in place ("parent", which can't be corrected) on a 1.14 base,
+  // and a server that takes retail files from the base (baseFiles) of
+  // another version.
   const family = (v: string) => (v.startsWith("1.14") ? "1.14" : "pre-1.14");
-  const mismatched = $derived(picked.filter((s) => s.profile && family(s.profile.game.version) !== family(version)));
+  const fits = (s: ServerInfo, v: string) => {
+    const g = s.profile?.game;
+    if (!g) return true;
+    if (g.baseFiles?.length) return family(g.version) === family(v);
+    return !(g.baseArchives === "parent" && family(g.version) === "pre-1.14" && family(v) === "1.14");
+  };
+  const mismatched = $derived(picked.filter((s) => !fits(s, version)));
 
   const keysReady = $derived(norm(classicKey) !== "" && norm(expansionKey) !== "");
   const total = $derived(choice === "install" ? 4 : 2);
@@ -59,11 +76,11 @@
       setup = s;
       dir = s.defaultDir;
       owner = s.owner;
-      // 1.13c unless every server picked is a 1.14 one.
-      const versions = picked.map((p) => p.profile?.game.version ?? "");
-      version = versions.length && versions.every((v) => family(v) === "1.14") && (s.versions ?? []).includes("1.14d") ? "1.14d" : s.defaultVersion;
+      // The default (1.14d) unless a picked server only runs on another.
+      const vs = s.versions ?? [];
+      version = picked.every((p) => fits(p, s.defaultVersion)) ? s.defaultVersion : (vs.find((v) => picked.every((p) => fits(p, v))) ?? s.defaultVersion);
       // A game the launcher found, or one it can't install: use what's there.
-      if (app.baseReady || !s.available) choice = "existing";
+      if (!s.available || (app.baseReady && !fromSettings)) choice = "existing";
     });
   });
 

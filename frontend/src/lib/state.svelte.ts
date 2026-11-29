@@ -17,7 +17,7 @@ import type {
 import type { Release } from "../../bindings/github.com/diablo2org/launcher/internal/updates";
 import { errorText } from "./format";
 
-export type Page = "welcome" | "launch" | "ladder" | "catalog" | "checker" | "wine";
+export type Page = "welcome" | "launch" | "ladder" | "catalog" | "checker" | "wine" | "install";
 
 // The last server shown is a convenience for this machine only, so it lives
 // in the webview's storage, which can be unavailable.

@@ -108,3 +108,25 @@ func TestBaseFileOtherErrorsKeepTheName(t *testing.T) {
 		t.Error("no error for an unreadable base")
 	}
 }
+
+// A file the server accepts in more than one build (patch_d2.mpq as each
+// installer rebuilds it) is placed from any of them, and nothing else.
+func TestPlaceBaseFilesAlso(t *testing.T) {
+	base := t.TempDir()
+	server := filepath.Join(base, "hellforged")
+	os.WriteFile(filepath.Join(base, "Patch_D2.mpq"), []byte("patch 1.14d, legacy-dl's build"), 0o644)
+
+	files := []spec.BaseFile{{Path: "patch_d2.mpq", SHA256: sum("patch 1.14d, Blizzard's build"), Also: []string{sum("patch 1.14d, legacy-dl's build")}}}
+	if err := PlaceBaseFiles(base, server, files); err != nil {
+		t.Fatalf("an accepted build was refused: %v", err)
+	}
+	if todo, err := BaseFilesToPlace(base, server, files); err != nil || len(todo) != 0 {
+		t.Errorf("after placing: %q, %v", todo, err)
+	}
+
+	os.WriteFile(filepath.Join(base, "Patch_D2.mpq"), []byte("patch 1.13c"), 0o644)
+	var be *BaseFileError
+	if err := PlaceBaseFiles(base, server, files); !errors.As(err, &be) {
+		t.Errorf("another version: %v, want a BaseFileError", err)
+	}
+}

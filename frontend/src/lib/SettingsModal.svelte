@@ -240,9 +240,21 @@
               : "Where Diablo II and Lord of Destruction are installed. It is never modified; each server gets its own folder inside it.",
             false,
           )}
-          <button class="title flex items-center gap-2 rounded-[3px] border border-edge px-4 py-2 text-[12px] hover:border-muted" onclick={() => app.chooseBase()}>
-            <Icon name="folder" size={14} /> {app.overview?.base ? "Change" : "Choose"}
-          </button>
+          <div class="flex shrink-0 gap-2">
+            <button class="title flex items-center gap-2 rounded-[3px] border border-edge px-4 py-2 text-[12px] hover:border-muted" onclick={() => app.chooseBase()}>
+              <Icon name="folder" size={14} /> {app.overview?.base ? "Change" : "Choose"}
+            </button>
+            <button
+              class="title rounded-[3px] border border-edge px-4 py-2 text-[12px] hover:border-muted"
+              title="Download Diablo II and Lord of Destruction from Blizzard into a new folder, with your CD keys"
+              onclick={() => {
+                app.settingsOpen = false;
+                app.page = "install";
+              }}
+            >
+              Install Diablo II
+            </button>
+          </div>
         </div>
         {#if app.overview?.warning}
           <p class="border-b border-line py-3 text-[11px] text-date">{app.overview.warning}</p>

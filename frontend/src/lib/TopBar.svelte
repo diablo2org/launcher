@@ -64,6 +64,8 @@
     <span class="title text-[14px]">Getting started</span>
   {:else if app.page === "catalog"}
     <span class="title text-[14px]">All servers</span>
+  {:else if app.page === "install"}
+    <span class="title text-[14px]">Install Diablo II</span>
   {:else}
     <span class="title text-[14px]">Profile checker</span>
   {/if}

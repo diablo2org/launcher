@@ -81,8 +81,24 @@ type Game struct {
 type BaseFile struct {
 	// Path is the file's name in the install's top folder.
 	Path string `json:"path"`
-	// SHA256 is the only copy the server accepts, in hex.
+	// SHA256 is the copy the server accepts, in hex.
 	SHA256 string `json:"sha256"`
+	// Also lists other copies the server accepts, such as the same patch
+	// archive rebuilt by another installer.
+	Also []string `json:"also,omitempty"`
+}
+
+// Accepts reports whether a file with this SHA-256 is one the server takes.
+func (f BaseFile) Accepts(sum string) bool {
+	if strings.EqualFold(sum, f.SHA256) {
+		return true
+	}
+	for _, a := range f.Also {
+		if strings.EqualFold(sum, a) {
+			return true
+		}
+	}
+	return false
 }
 
 // NeedsExpansion reports whether d2exp.mpq is required. It defaults to true.

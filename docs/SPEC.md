@@ -75,9 +75,12 @@ On first run the player picks servers, then gets Diablo II one of two ways:
   ships with, which downloads Diablo II and Lord of Destruction from
   Blizzard's own CDN (about 2 GB) and builds the game folder without
   Blizzard's installer. Older versions are reached with the patches
-  legacy-dl fetches from its patch source. The version is 1.13c unless every
-  server picked is a 1.14 one; an Advanced setting offers the others, with a
-  warning when a picked server needs the other family (pre-1.14 or 1.14).
+  legacy-dl fetches from its patch source. The version is 1.14d: the ten base
+  archives are the same from 1.07 to 1.14d, so one base serves every server
+  (section 2.2). An Advanced setting offers the others, with a warning when a
+  picked server can't run on it: one taking `game.baseFiles` from a base of
+  the other family (pre-1.14 or 1.14), or a pre-1.14 `parent` server on a
+  1.14 base. Settings offers the same install later, into a new folder.
   The player enters the CD keys from their own copies, which are stored only
   inside the game's own archives, as Blizzard's installer stores them. Keys
   are tidied (spaces and hyphens removed, upper case) but not checked: nobody
@@ -113,11 +116,12 @@ replaced rather than written through, and the retail archive it points to
 can't be changed.
 
 **A 1.14 base with a pre-1.14 server.** Blizzard's current installer gives
-1.14. Of its archives, `d2sfx.mpq` alone has an `(attributes)` member in
-the 1.14 format: zlib-compressed and with an MD5 column. A pre-1.14
-`Storm.dll` can't decompress it, and opening the archive fails at startup
-with "The file data is corrupt. File: d2sfx.mpq". Servers don't ship
-`d2sfx.mpq` (SlashDiablo's manifests don't), so a link alone doesn't work.
+1.14. Of its archives, `d2sfx.mpq` and `d2char.mpq` (the two that hold the
+CD keys) have an `(attributes)` member in the 1.14 format: zlib-compressed
+and with an MD5 column. A pre-1.14 `Storm.dll` can't decompress it, and
+opening the archive fails at startup with "The file data is corrupt. File:
+d2sfx.mpq". Servers don't ship these archives (SlashDiablo's manifests
+don't), so a link alone doesn't work.
 For a `link` server whose `game.version` is older than 1.14, the launcher
 therefore places a corrected copy of any base archive that has a
 1.14-format `(attributes)`, rather than a link. The copy is the player's own
@@ -144,6 +148,11 @@ accepts:
   ]
 }
 ```
+
+A file may also list `also`: further SHA-256s it accepts, for the same file
+built differently. 1.14d's `patch_d2.mpq`, for one, is rebuilt from scratch
+by each installer that makes it (Blizzard's, blizzard-legacy-dl), so their
+bytes differ while their contents work the same.
 
 On every update the launcher checks each file's SHA-256 in the base and
 places it in the server folder as a hard link, or a copy when the folder is
