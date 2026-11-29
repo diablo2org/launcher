@@ -59,12 +59,12 @@ func TestRedactKeyShaped(t *testing.T) {
 }
 
 func TestValid(t *testing.T) {
-	for _, k := range []string{"BCDE2467FGHJ89KM", "BCDEFG2467HJKMNP8924RTVWXZ"} {
+	for _, k := range []string{"BCDE2467FGHJ89KM", "BCDEFG2467HJKMNP8924RTVWXZ", "YBCDEF2467HJKMNP8924RTVWXY"} {
 		if !Valid(k) {
 			t.Errorf("%s rejected", k)
 		}
 	}
-	for _, k := range []string{"", "BCDE2467FGHJ89K", "BCDE2467FGHJ89KO", "BCDE-2467-FGHJ-89KM", "bcde2467fghj89km", "BCDE2467FGHJ89KMB"} {
+	for _, k := range []string{"", "BCDE2467FGHJ89K", "BCDE2467FGHJ89KO", "BCDE2467FGHJ89KY", "BCDE-2467-FGHJ-89KM", "bcde2467fghj89km", "BCDE2467FGHJ89KMB"} {
 		if Valid(k) {
 			t.Errorf("%s accepted", k)
 		}

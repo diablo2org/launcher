@@ -100,14 +100,14 @@
 
   // A key's shape only (as cdkey.Valid): 16 or 26 characters of the keys'
   // alphabet. It catches typos; nobody can check the key itself any more.
-  const keyShape = /^(?:[246789BCDEFGHJKMNPRTVWXZ]{16}|[246789BCDEFGHJKMNPRTVWXZ]{26})$/;
+  const keyShape = /^(?:[246789BCDEFGHJKMNPRTVWXZ]{16}|[246789BCDEFGHJKMNPRTVWXYZ]{26})$/;
   function validKey(key: string): boolean {
     return keyShape.test(key);
   }
   // Wrong already, not just unfinished: a character no key has, or 16 or
   // more typed that aren't a whole key.
   function looksWrong(key: string): boolean {
-    return /[^246789BCDEFGHJKMNPRTVWXZ]/.test(key) || (key.length >= 16 && !validKey(key));
+    return /[^246789BCDEFGHJKMNPRTVWXYZ]/.test(key) || (key.length >= 16 && !validKey(key));
   }
 
   async function chooseFolder() {
@@ -390,12 +390,12 @@
     <label class="grid gap-1.5">
       <span class="text-[12px] text-body">Diablo II CD key</span>
       <input type="text" class="h-9 rounded-[3px] border border-edge bg-panel px-2 font-mono text-[13px] uppercase" autocomplete="off" spellcheck="false" bind:value={classicKey} />
-      {#if classicBad}<span class="text-[12px] text-bad">A key is 16 or 26 letters and digits, without 0, 1, 3, 5, A, I, L, O, Q, S, U or Y.</span>{/if}
+      {#if classicBad}<span class="text-[12px] text-bad">A key is 16 or 26 letters and digits, without 0, 1, 3, 5, A, I, L, O, Q, S or U.</span>{/if}
     </label>
     <label class="grid gap-1.5">
       <span class="text-[12px] text-body">Lord of Destruction CD key</span>
       <input type="text" class="h-9 rounded-[3px] border border-edge bg-panel px-2 font-mono text-[13px] uppercase" autocomplete="off" spellcheck="false" bind:value={expansionKey} />
-      {#if expansionBad}<span class="text-[12px] text-bad">A key is 16 or 26 letters and digits, without 0, 1, 3, 5, A, I, L, O, Q, S, U or Y.</span>{/if}
+      {#if expansionBad}<span class="text-[12px] text-bad">A key is 16 or 26 letters and digits, without 0, 1, 3, 5, A, I, L, O, Q, S or U.</span>{/if}
     </label>
     <label class="grid gap-1.5">
       <span class="text-[12px] text-body">Owner name</span>

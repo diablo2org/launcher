@@ -24,18 +24,23 @@ func Normalise(key string) string {
 	}, key)
 }
 
-// shape is a whole normalised key: 16 or 26 key characters.
-var shape = regexp.MustCompile(`^(?:[` + alphabet + `]{16}|[` + alphabet + `]{26})$`)
+// alphabet26 is the characters 26-character keys are written in: the same
+// as 16-character keys plus Y (they're base 25, like Warcraft III keys).
+const alphabet26 = alphabet + "Y"
+
+// shape is a whole normalised key: 16 key characters, or 26 of the longer
+// keys' alphabet.
+var shape = regexp.MustCompile(`^(?:[` + alphabet + `]{16}|[` + alphabet26 + `]{26})$`)
 
 // Valid reports whether a normalised key has the shape of a Diablo II key:
-// 16 or 26 characters from the keys' alphabet. It catches typos, not fakes.
+// 16 or 26 characters from the keys' alphabets. It catches typos, not fakes.
 func Valid(key string) bool {
 	return shape.MatchString(key)
 }
 
 // keyLike is a run of key characters, perhaps in hyphenated groups. Redact
 // only replaces runs of 16 or 26 characters, the two lengths keys come in.
-var keyLike = regexp.MustCompile(`(?i)\b[` + alphabet + `](?:-?[` + alphabet + `]){15,25}\b`)
+var keyLike = regexp.MustCompile(`(?i)\b[` + alphabet26 + `](?:-?[` + alphabet26 + `]){15,25}\b`)
 
 // spaced is a key in the groups it's printed in, 4-4-4-4 or 6-4-6-4-6,
 // separated by spaces. Spaces only between whole groups: a space anywhere
@@ -46,7 +51,7 @@ var spaced = regexp.MustCompile(`(?i)\b(?:` + groups(4, 4, 4, 4) + `|` + groups(
 func groups(sizes ...int) string {
 	parts := make([]string, len(sizes))
 	for i, n := range sizes {
-		parts[i] = fmt.Sprintf("[%s]{%d}", alphabet, n)
+		parts[i] = fmt.Sprintf("[%s]{%d}", alphabet26, n)
 	}
 	return strings.Join(parts, " ")
 }
