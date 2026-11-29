@@ -10,8 +10,16 @@
   import Welcome from "./lib/Welcome.svelte";
   import WineSetupPage from "./lib/WineSetupPage.svelte";
   import { app } from "./lib/state.svelte";
+  import { fade } from "svelte/transition";
+  import logo from "./assets/logo.png";
 
   app.load();
+
+  // The logo shows while the first overview loads, for at least a moment so it
+  // doesn't flash.
+  let splashHeld = $state(true);
+  setTimeout(() => (splashHeld = false), 700);
+  const showSplash = $derived(splashHeld || (!app.overview && !app.error));
 
   // Every server that has been shown keeps its background layer, so switching
   // crossfades rather than flashing to black while an image decodes.
@@ -95,5 +103,11 @@
 
   {#if app.link}
     <AddLinkModal />
+  {/if}
+
+  {#if showSplash}
+    <div class="absolute inset-0 z-50 flex items-center justify-center bg-ink" out:fade={{ duration: 350 }} aria-hidden="true">
+      <img src={logo} alt="" class="h-40 w-40 animate-pulse select-none" draggable="false" />
+    </div>
   {/if}
 </div>

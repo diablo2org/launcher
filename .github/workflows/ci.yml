@@ -197,6 +197,8 @@ jobs:
           fi
           lipo -info bin/launcher.app/Contents/MacOS/launcher
           lipo -info bin/launcher.app/Contents/Resources/bin/blizzard-legacy-dl
+          # Players see the bundle's name in Applications and the Dock.
+          mv bin/launcher.app "bin/D2 Launcher.app"
 
       - name: Sign app
         if: env.SIGN == 'true'
@@ -204,7 +206,7 @@ jobs:
           APPLE_CERT_P12: ${{ secrets.APPLE_CERT_P12 }}
           APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: build/darwin/sign.sh app bin/launcher.app
+        run: build/darwin/sign.sh app "bin/D2 Launcher.app"
 
       - name: Build DMG
         env:
@@ -219,9 +221,12 @@ jobs:
             echo "tag $version isn't a release tag such as v1.2.3 or v1.2.3-rc.1" >&2
             exit 1
           fi
-          wails3 task darwin:create:dmg
+          wails3 tool package --format dmg --name "D2 Launcher" --out bin \
+            --background build/darwin/dmg-background.png --volume-icon build/darwin/icons.icns \
+            --file-icon build/darwin/dmg-file-icon.icns --window-width 540 --window-height 380
+          # The file keeps its launcher- name: the update check looks for it.
           name="launcher-${version:-dev}-universal.dmg"
-          mv bin/launcher.dmg "bin/$name"
+          mv "bin/D2 Launcher.dmg" "bin/$name"
           ls -l bin/*.dmg
 
       - name: Sign and notarize DMG

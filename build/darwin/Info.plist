@@ -13,7 +13,9 @@
 		<key>CFBundleIdentifier</key>
 		<string>org.diablo2.launcher</string>
 		<key>CFBundleName</key>
-		<string>Launcher</string>
+		<string>D2 Launcher</string>
+		<key>CFBundleDisplayName</key>
+		<string>D2 Launcher</string>
 		<key>CFBundlePackageType</key>
 		<string>APPL</string>
 		<key>CFBundleShortVersionString</key>

@@ -11,7 +11,7 @@
     !define INFO_COMPANYNAME "diablo2org"
 !endif
 !ifndef INFO_PRODUCTNAME
-    !define INFO_PRODUCTNAME "Launcher"
+    !define INFO_PRODUCTNAME "D2 Launcher"
 !endif
 !ifndef INFO_PRODUCTVERSION
     !define INFO_PRODUCTVERSION "0.2.0"

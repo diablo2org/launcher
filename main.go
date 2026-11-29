@@ -195,7 +195,7 @@ func main() {
 	})
 
 	window = a.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title: "Launcher",
+		Title: "D2 Launcher",
 		// The old launcher's 1024x600, plus the server rail.
 		Width:     1100,
 		Height:    640,
