@@ -67,7 +67,9 @@
   };
   const mismatched = $derived(picked.filter((s) => !fits(s, version)));
 
-  const keysReady = $derived(norm(classicKey) !== "" && norm(expansionKey) !== "");
+  const keysReady = $derived(validKey(norm(classicKey)) && validKey(norm(expansionKey)));
+  const classicBad = $derived(looksWrong(norm(classicKey)));
+  const expansionBad = $derived(looksWrong(norm(expansionKey)));
   const total = $derived(choice === "install" ? 4 : 2);
   const stepNumber = $derived(step === "choose" ? 2 : step === "keys" ? 3 : 4);
 
@@ -91,9 +93,21 @@
   });
 
   // Trimmed, upper-cased, without spaces or hyphens: what the launcher
-  // stores. No other checks: nobody can check a key any more.
+  // stores.
   function norm(key: string): string {
     return key.replace(/[\s-]/g, "").toUpperCase();
+  }
+
+  // A key's shape only (as cdkey.Valid): 16 or 26 characters of the keys'
+  // alphabet. It catches typos; nobody can check the key itself any more.
+  const keyShape = /^(?:[246789BCDEFGHJKMNPRTVWXZ]{16}|[246789BCDEFGHJKMNPRTVWXZ]{26})$/;
+  function validKey(key: string): boolean {
+    return keyShape.test(key);
+  }
+  // Wrong already, not just unfinished: a character no key has, or 16 or
+  // more typed that aren't a whole key.
+  function looksWrong(key: string): boolean {
+    return /[^246789BCDEFGHJKMNPRTVWXZ]/.test(key) || (key.length >= 16 && !validKey(key));
   }
 
   async function chooseFolder() {
@@ -368,7 +382,7 @@
   <h1 class="title mt-2 text-[26px]">Your CD keys</h1>
   <p class="mt-3 max-w-2xl text-[13px] leading-relaxed text-body">
     Enter the CD keys from your own copies of Diablo II and Lord of Destruction. You'll find them in your Blizzard account under
-    Games &amp; Subscriptions. The launcher doesn't check them — nobody can any more — but playing needs a copy you own. Keys are
+    Games &amp; Subscriptions. The launcher only checks they're typed right — nobody can check a key itself any more — but playing needs a copy you own. Keys are
     stored only inside your game files on this computer.
   </p>
 
@@ -376,10 +390,12 @@
     <label class="grid gap-1.5">
       <span class="text-[12px] text-body">Diablo II CD key</span>
       <input type="text" class="h-9 rounded-[3px] border border-edge bg-panel px-2 font-mono text-[13px] uppercase" autocomplete="off" spellcheck="false" bind:value={classicKey} />
+      {#if classicBad}<span class="text-[12px] text-bad">A key is 16 or 26 letters and digits, without 0, 1, 3, 5, A, I, L, O, Q, S, U or Y.</span>{/if}
     </label>
     <label class="grid gap-1.5">
       <span class="text-[12px] text-body">Lord of Destruction CD key</span>
       <input type="text" class="h-9 rounded-[3px] border border-edge bg-panel px-2 font-mono text-[13px] uppercase" autocomplete="off" spellcheck="false" bind:value={expansionKey} />
+      {#if expansionBad}<span class="text-[12px] text-bad">A key is 16 or 26 letters and digits, without 0, 1, 3, 5, A, I, L, O, Q, S, U or Y.</span>{/if}
     </label>
     <label class="grid gap-1.5">
       <span class="text-[12px] text-body">Owner name</span>

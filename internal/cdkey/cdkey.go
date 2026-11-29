@@ -1,6 +1,6 @@
 // Package cdkey tidies the CD keys a player types in and keeps them out of
-// anything the launcher writes down. Keys aren't checked: nobody can check
-// ownership any more, and the game starts without one.
+// anything the launcher writes down. Only a key's shape is checked (Valid):
+// nobody can check ownership any more, and the game starts without one.
 package cdkey
 
 import (
@@ -22,6 +22,15 @@ func Normalise(key string) string {
 		}
 		return unicode.ToUpper(r)
 	}, key)
+}
+
+// shape is a whole normalised key: 16 or 26 key characters.
+var shape = regexp.MustCompile(`^(?:[` + alphabet + `]{16}|[` + alphabet + `]{26})$`)
+
+// Valid reports whether a normalised key has the shape of a Diablo II key:
+// 16 or 26 characters from the keys' alphabet. It catches typos, not fakes.
+func Valid(key string) bool {
+	return shape.MatchString(key)
 }
 
 // keyLike is a run of key characters, perhaps in hyphenated groups. Redact

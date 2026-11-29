@@ -57,7 +57,7 @@ echo "the game is in $game" >&2
 	}
 
 	base := filepath.Join(root, "Diablo II")
-	o := basegame.Options{BaseDir: base, ClassicKey: "x", ExpansionKey: "y"}
+	o := basegame.Options{BaseDir: base, ClassicKey: "BCDE2467FGHJ89KM", ExpansionKey: "PRTVWX246789BCDEFGHJKMNPRT"}
 	if _, err := h.m.InstallBase(context.Background(), o, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ for a in d2data d2sfx d2speech d2exp; do echo mpq > "$game/$a.mpq"; done
 	t.Cleanup(func() { os.Chmod(h.store.Dir(), 0o755) })
 
 	base := filepath.Join(root, "Diablo II")
-	_, err := h.m.InstallBase(context.Background(), basegame.Options{BaseDir: base, ClassicKey: "x", ExpansionKey: "y"}, nil)
+	_, err := h.m.InstallBase(context.Background(), basegame.Options{BaseDir: base, ClassicKey: "BCDE2467FGHJ89KM", ExpansionKey: "PRTVWX246789BCDEFGHJKMNPRT"}, nil)
 	if !errors.Is(err, ErrBaseNotSaved) {
 		t.Fatalf("err = %v, want ErrBaseNotSaved", err)
 	}

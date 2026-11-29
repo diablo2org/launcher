@@ -118,6 +118,12 @@ func (o Options) Check() error {
 	if o.ExpansionKey == "" {
 		return errors.New("enter your Lord of Destruction CD key")
 	}
+	if !cdkey.Valid(o.ClassicKey) {
+		return errors.New("that Diablo II CD key isn't typed right: a key is 16 or 26 letters and digits, without 0, 1, 3, 5, A, I, L, O, Q, S, U or Y")
+	}
+	if !cdkey.Valid(o.ExpansionKey) {
+		return errors.New("that Lord of Destruction CD key isn't typed right: a key is 16 or 26 letters and digits, without 0, 1, 3, 5, A, I, L, O, Q, S, U or Y")
+	}
 	return nil
 }
 

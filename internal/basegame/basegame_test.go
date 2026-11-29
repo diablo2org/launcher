@@ -160,10 +160,21 @@ func TestCheck(t *testing.T) {
 		}
 	}
 
-	// Keys aren't validated: any non-empty text will do.
-	junk := Options{BaseDir: abs, ClassicKey: "x", ExpansionKey: "y"}.Normalise()
-	if err := junk.Check(); err != nil {
-		t.Errorf("junk keys rejected: %v", err)
+	// Keys are checked for shape only: 16 or 26 characters of the keys' alphabet.
+	for name, keys := range map[string][2]string{
+		"junk":          {"x", "y"},
+		"letter O":      {"BCDE-2467-FGHJ-89KO", expansion},
+		"15 characters": {"BCDE-2467-FGHJ-89K", expansion},
+		"bad expansion": {classic, "BCDE-2467-FGHJ-89K1"},
+	} {
+		o := Options{BaseDir: abs, ClassicKey: keys[0], ExpansionKey: keys[1]}.Normalise()
+		if err := o.Check(); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	long := Options{BaseDir: abs, ClassicKey: "BCDEFG-2467-HJKMNP-8924-RTVWXZ", ExpansionKey: expansion}.Normalise()
+	if err := long.Check(); err != nil {
+		t.Errorf("26-character key rejected: %v", err)
 	}
 }
 
