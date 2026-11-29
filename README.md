@@ -1,37 +1,178 @@
-# launcher
+<p align="center">
+  <img src="build/appicon.png" alt="D2 Launcher" width="128">
+</p>
 
-An open-source launcher for Diablo II: Lord of Destruction private servers.
+<h1 align="center">D2 Launcher</h1>
 
-Each server is described by a JSON profile: name, branding, gateways, where
-its game files come from, the optional components and settings it offers,
-and how the game starts. Servers get listed by a reviewed pull request adding
-their profile to [`servers/`](servers/). Players pin up to three
-favourite servers and switch between them with a click or Ctrl+1, 2 and 3.
-Each server is installed into its own folder inside the player's Diablo II
-install, which is otherwise never modified.
+<p align="center">
+  <b>One open-source launcher for Diablo II: Lord of Destruction private servers.</b><br>
+  Install the game, keep each server up to date, and play, all from one window.
+</p>
+
+<p align="center">
+  <a href="https://github.com/diablo2org/launcher/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/diablo2org/launcher?style=for-the-badge&color=8f3131"></a>
+  <a href="https://github.com/diablo2org/launcher/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/diablo2org/launcher/total?style=for-the-badge&color=e0731f"></a>
+  <a href="https://github.com/diablo2org/launcher/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/diablo2org/launcher/ci.yml?branch=main&style=for-the-badge&label=CI"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2ea44f?style=for-the-badge"></a>
+  <br>
+  <img alt="Windows, macOS, Linux" src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-6e7681?style=for-the-badge">
+</p>
+
+<p align="center">
+  <a href="https://github.com/diablo2org/launcher/releases/latest"><img alt="Download D2 Launcher" src="https://img.shields.io/badge/%E2%AC%87%20Download-D2%20Launcher-8f3131?style=for-the-badge&labelColor=5c0202" height="44"></a>
+</p>
+
+<p align="center">
+  <a href="#what-it-does">What it does</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#faq">FAQ</a> ·
+  <a href="#reporting-bugs">Reporting bugs</a> ·
+  <a href="#for-server-teams">For server teams</a> ·
+  <a href="#development">Development</a>
+</p>
+
+---
+
+<p align="center">
+  <img src="docs/img/server.png" alt="SlashDiablo's page in the launcher: its art, links and news, with Play; Hellforged pinned below it in the bar on the left" width="100%">
+</p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/img/get-diablo.png" alt="The Get Diablo II step: install Diablo II from Blizzard, or use a copy already installed"></td>
+    <td width="50%"><img src="docs/img/settings.png" alt="SlashDiablo's game settings: maphack, HD mod and D2GL versions, boxes to launch and D2GL profiles"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>First run: install Diablo II from Blizzard, or point it at your copy</sub></td>
+    <td align="center"><sub>Each server's own options: components, multibox and more</sub></td>
+  </tr>
+</table>
+
+## What it does
+
+- **Gets you Diablo II.** It downloads Diablo II and Lord of Destruction from
+  Blizzard's own servers (about 2 GB) and installs them with the CD keys from
+  your own copies. Already have the game? Point it at your folder instead.
+- **Keeps servers apart.** Every server gets its own folder inside your
+  Diablo II install. Your game files are never changed, and servers on
+  different patches don't get in each other's way.
+- **Keeps everything up to date.** When a server patches, one click downloads
+  only the files that changed, each checked before it's used. Verify files
+  repairs anything that got damaged. On Windows the launcher updates itself
+  too.
+- **Pin up to three servers.** They sit in the bar on the left: switch with a
+  click or **Ctrl+1, 2 and 3**. Every listed server is under All servers, and
+  you can add one that isn't listed by its URL.
+- **Extras, where a server offers them.** A maphack, the D2GL renderer, an HD
+  mod and other components, each with versions to pick from, plus the
+  server's own settings (windowed, no sound, maphack options and so on).
+- **Multibox.** Start several copies at once, with a delay between them; with
+  D2GL each box can keep its own resolution.
+- **News and ladder** from each server, right on its page.
+- **Coming from the old SlashDiablo launcher?** Your settings are brought
+  across on first run.
+
+**Windows** gets a per-user installer (no admin needed) that updates itself.
+**macOS** (a signed and notarized universal DMG) and **Linux** (AppImage,
+.deb or .rpm) run the game under Wine, which the launcher sets up for you; on
+those, an update opens the new download.
+
+## Quick start
+
+1. **Download** the launcher for your system from the
+   [latest release](https://github.com/diablo2org/launcher/releases/latest)
+   (on Windows, `launcher-amd64-installer.exe`) and install it.
+2. **Pick your servers.** Choose up to three to pin; you can change them any
+   time.
+3. **Get Diablo II.** Let the launcher install it with your CD keys, or choose
+   the folder where it's already installed. Press **Install** on your
+   server's page if it isn't set up yet (a fresh game install sets up your
+   first server too), then **Play**.
+
+## FAQ
+
+<details>
+<summary><b>Is it safe? Does it touch my Diablo II install?</b></summary>
+
+Your install's own files are never modified. The only thing the launcher adds
+to it is one folder per server (`Diablo II\<server>\`), holding that server's
+files. Pressing Play sets the Battle.net values Diablo II reads from the
+registry (the server's gateway, and its save folder where it keeps its own),
+just as other launchers do. The launcher is open source, and releases are
+code signed on Windows and notarized on macOS.
+
+Server files come only over HTTPS from the hosts that server lists, every
+file's hash is checked, and no file is written in place, so an interrupted
+update can't leave a half-written game.
+</details>
+
+<details>
+<summary><b>Do I need CD keys?</b></summary>
+
+Only to let the launcher install Diablo II for you: enter the keys from your
+own copies of Diablo II and Lord of Destruction (your Blizzard account lists
+them under Games &amp; Subscriptions). They're stored only inside the game's
+own files on your computer, as Blizzard's installer does, and the launcher
+never logs them. If you already have the game installed, you don't type them
+again.
+</details>
+
+<details>
+<summary><b>Which Diablo II version do I need?</b></summary>
+
+Any. Each server ships its own game files for its patch, and one base install
+serves them all. A fresh install from the launcher is 1.14d unless you pick
+another under Advanced.
+</details>
+
+<details>
+<summary><b>My server isn't in the list.</b></summary>
+
+Ask its team to get listed (see [For server teams](#for-server-teams)). Until
+then, if they publish a profile, add it from All servers by its URL, or with a
+`diablo2org://add` link from their website.
+</details>
+
+<details>
+<summary><b>Where are the logs? How do I report a bug?</b></summary>
+
+**Settings → General → Bug report.** *Create* shows you exactly what goes in
+(the launcher's logs, Diablo II's crash logs and your settings, with your
+user folder replaced by `%USERPROFILE%`) and saves it as a zip to attach to
+your report. Nothing is uploaded unless a server sets up its own report
+address, and then only after you press Send. *Logs* opens the folder:
+
+- Windows: `%LOCALAPPDATA%\diablo2org\launcher\logs\launcher.log`
+- macOS: `~/Library/Caches/diablo2org/launcher/logs/launcher.log`
+- Linux: `~/.cache/diablo2org/launcher/logs/launcher.log`
+</details>
+
+<details>
+<summary><b>The game crashes as it starts on Windows.</b></summary>
+
+Try **Settings → Game → Turn off DEP**, which turns off Data Execution
+Prevention for that game only.
+</details>
+
+## Reporting bugs
+
+Found a bug in the launcher? [Open an issue](https://github.com/diablo2org/launcher/issues/new)
+with what you did, what happened, and the bug report zip from
+Settings → General → Bug report. Problems with a server itself (lag,
+characters, the realm) go to that server's own Discord or website, linked
+from its page in the launcher.
+
+## For server teams
+
+Servers get listed by a reviewed pull request adding their profile to
+[`servers/`](servers/). A profile is a JSON file describing your server: name,
+branding, gateways, where its game files come from, the optional components
+and settings it offers, and how the game starts.
 
 - [Server profile specification](docs/SPEC.md)
 - [JSON Schemas](schema/)
 - [Example profile and manifest](examples/)
 - [Server listing](servers/), and how to get a server listed
-
-## Status
-
-Working end to end against a local test server: install, update, components
-(maphack, D2GL), declarative settings, news, ladder, multibox with D2GL box
-profiles, pinned servers, adding servers by URL or a `diablo2org://add` link,
-and bringing across the old SlashDiablo launcher's settings. Not yet tried against a real server, and
-Play has only been tested in unit tests so far.
-
-| Phase | |
-|---|---|
-| 1. Spec and skeleton | Done: spec draft 0.1, schemas, CI |
-| 2. SlashDiablo on the new launcher | Done locally; needs SlashDiablo to publish manifests and add its profile |
-| 3. Multi-server | Done: listing, catalog, pinning, per-server branding, add by URL |
-| 4. Hardening | Update check, tagged releases, code signing and bug reports done |
-| 5. Reach | Other servers, Linux |
-
-## For server teams
 
 Your files stay on your own web host. You publish a manifest next to them,
 write a profile, and open a pull request. [`servers/README.md`](servers/README.md)
@@ -52,7 +193,28 @@ With components, `d2pack build <plan.json>` builds every channel and
 component version's manifest in one go, ready to upload. See
 [`examples/slashdiablo/build.json`](examples/slashdiablo/build.json).
 
+The launcher's Profile checker (Settings, General) checks a profile against
+the specification too.
+
 ## Development
+
+### Status
+
+Working end to end against a local test server: install, update, components
+(maphack, D2GL), declarative settings, news, ladder, multibox with D2GL box
+profiles, pinned servers, adding servers by URL or a `diablo2org://add` link,
+and bringing across the old SlashDiablo launcher's settings. Not yet tried against a real server, and
+Play has only been tested in unit tests so far.
+
+| Phase | |
+|---|---|
+| 1. Spec and skeleton | Done: spec draft 0.1, schemas, CI |
+| 2. SlashDiablo on the new launcher | Done locally; needs SlashDiablo to publish manifests and add its profile |
+| 3. Multi-server | Done: listing, catalog, pinning, per-server branding, add by URL |
+| 4. Hardening | Update check, tagged releases, code signing and bug reports done |
+| 5. Reach | Other servers, Linux |
+
+### Building
 
 You need Go 1.25 or newer, Node 24, and the Wails CLI at the version CI uses:
 
@@ -144,6 +306,9 @@ files there, and saves it in `reports\` if it can't (SPEC 3.4).
 - `frontend/`: Svelte 5, TypeScript and Tailwind.
 - `cmd/d2pack`, `cmd/listing`: tools for server teams and maintainers.
 - `cmd/devsite`, `cmd/devserve`: the local test environment.
+
+The screenshots in [`docs/img/`](docs/img/) are the real frontend, built
+with the Wails bindings stubbed out and rendered in headless Chrome.
 
 ## Licence
 
