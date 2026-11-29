@@ -128,7 +128,7 @@
       "id": "slashdiablo",
       "name": "SlashDiablo",
       "summary": "Classic 1.13c ladder, running since 2012.",
-      "version": 3,
+      "version": 4,
       "minLauncher": "0.1.0",
       "links": {
         "website": "https://slashdiablo.net",
@@ -195,9 +195,6 @@
               "id": "3.0",
               "manifest": "https://files.diablo2.org/slashdiablo/hd/3.0/manifest.json"
             }
-          ],
-          "conflicts": [
-            "d2gl"
           ]
         },
         {
@@ -212,9 +209,6 @@
               "id": "1.3.3",
               "manifest": "https://files.diablo2.org/slashdiablo/d2gl/1.3.3/manifest.json"
             }
-          ],
-          "conflicts": [
-            "hd"
           ]
         }
       ],
