@@ -1134,6 +1134,12 @@ func (m *Manager) Play(ctx context.Context, id string) error {
 	}
 
 	dir := install.ServerDir(base, id)
+	if d2glOn(p, c.Components) {
+		windowed := slices.Contains(c.Flags, launch.WindowedFlag) || slices.Contains(p.Launch.DefaultFlags, launch.WindowedFlag)
+		if err := applyD2GLWindowed(dir, windowed, c.SplitD2GL); err != nil {
+			return err
+		}
+	}
 	if c.SplitD2GL && d2glOn(p, c.Components) {
 		if err := applyD2GLProfiles(dir, mainRes, loaderRes); err != nil {
 			return err

@@ -75,15 +75,8 @@ func applyD2GLProfiles(dir, main, loader string) error {
 		}
 
 		rel := "d2gl_" + profile + ".ini"
-		path := filepath.Join(dir, rel)
-		if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
-			seed, _ := os.ReadFile(filepath.Join(dir, "d2gl.ini"))
-			if len(seed) == 0 {
-				seed = []byte("[Screen]\r\n")
-			}
-			if err := os.WriteFile(path, seed, 0o644); err != nil {
-				return err
-			}
+		if err := ensureD2GLINI(dir, rel); err != nil {
+			return err
 		}
 
 		err := settings.SetINIKeys(dir, rel, "Screen", map[string]string{
@@ -114,4 +107,48 @@ func parseResolution(r string) (int, int, bool) {
 	}
 
 	return w, h, true
+}
+
+// d2glINIs are the d2gl settings files a launch uses: d2gl.ini, or the two
+// box profiles when they're split.
+func d2glINIs(split bool) []string {
+	if split {
+		return []string{"d2gl_main.ini", "d2gl_loader.ini"}
+	}
+	return []string{"d2gl.ini"}
+}
+
+// ensureD2GLINI creates a d2gl settings file that doesn't exist yet. d2gl
+// writes d2gl.ini itself on its first start and fills in whatever a file
+// leaves out, so a new one starts as a copy of d2gl.ini or just its [Screen]
+// section; the launcher can then set keys in it before that first start.
+func ensureD2GLINI(dir, rel string) error {
+	path := filepath.Join(dir, rel)
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	seed, _ := os.ReadFile(filepath.Join(dir, "d2gl.ini"))
+	if len(seed) == 0 {
+		seed = []byte("[Screen]\r\n")
+	}
+	return os.WriteFile(path, seed, 0o644)
+}
+
+// applyD2GLWindowed makes the Windowed choice reach d2gl, which ignores -w
+// (and won't start with it): its own fullscreen key, in every file the boxes
+// use. Box resolutions applied after it still force windowed.
+func applyD2GLWindowed(dir string, windowed, split bool) error {
+	value := "true"
+	if windowed {
+		value = "false"
+	}
+	for _, rel := range d2glINIs(split) {
+		if err := ensureD2GLINI(dir, rel); err != nil {
+			return err
+		}
+		if err := settings.SetINIKeys(dir, rel, "Screen", map[string]string{"fullscreen": value}); err != nil {
+			return fmt.Errorf("%s: %w", rel, err)
+		}
+	}
+	return nil
 }

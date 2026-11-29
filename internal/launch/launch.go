@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -56,6 +57,9 @@ func d2glProfile(box int) string {
 
 	return "loader"
 }
+
+// WindowedFlag is the game's windowed-mode switch.
+const WindowedFlag = "-w"
 
 // Boxes works out exactly what to start. Flags come from the profile's
 // defaults, the turned-on components and the player's allowed choices, in that
@@ -110,6 +114,12 @@ func Boxes(serverDir string, p *spec.Profile, c Choices) ([]Box, error) {
 			return nil, fmt.Errorf("flag %s is not allowed by %s", f, p.Name)
 		}
 		add(f)
+	}
+
+	if d2gl {
+		// D2GL won't start with -w: it runs windowed through its own
+		// fullscreen setting, which the launcher sets instead (core.Play).
+		flags = slices.DeleteFunc(flags, func(f string) bool { return f == WindowedFlag })
 	}
 
 	exe := filepath.Join(serverDir, filepath.FromSlash(p.Launch.ExePath()))

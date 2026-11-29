@@ -48,6 +48,11 @@ func Read(dir string, s spec.Setting) (interface{}, error) {
 	return typed(s, raw), nil
 }
 
+// Default is a setting's default value in its typed form.
+func Default(s spec.Setting) interface{} {
+	return defaultValue(s)
+}
+
 // Write sets a file setting to value, which must match the setting's type.
 func Write(dir string, s spec.Setting, value interface{}) error {
 	if s.Target.Flag != "" {

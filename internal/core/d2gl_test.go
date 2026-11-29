@@ -63,3 +63,23 @@ func TestD2GLProfilesLeftAloneWhenNotSplit(t *testing.T) {
 		t.Error("wrote a box profile without split profiles")
 	}
 }
+
+func TestApplyD2GLWindowed(t *testing.T) {
+	dir := t.TempDir()
+	if err := applyD2GLWindowed(dir, true, false); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(filepath.Join(dir, "d2gl.ini"))
+	if !strings.Contains(string(data), "fullscreen=false") {
+		t.Errorf("d2gl.ini = %q", data)
+	}
+	if err := applyD2GLWindowed(dir, false, true); err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range []string{"d2gl_main.ini", "d2gl_loader.ini"} {
+		data, _ := os.ReadFile(filepath.Join(dir, rel))
+		if !strings.Contains(string(data), "fullscreen=true") {
+			t.Errorf("%s = %q", rel, data)
+		}
+	}
+}

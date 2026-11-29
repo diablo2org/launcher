@@ -187,6 +187,11 @@ func (m *Manager) Settings(ctx context.Context, id string) ([]SettingValue, erro
 		default:
 			value, err := settings.Read(dir, s)
 			switch {
+			case errors.Is(err, settings.ErrFileMissing) && d2glSetting(p, s):
+				// d2gl writes its ini on its first start; until then it's
+				// running on its defaults, and the launcher creates the file
+				// when the setting changes.
+				v.Value = settings.Default(s)
 			case errors.Is(err, settings.ErrFileMissing):
 				v.Available = false
 				v.Reason = "Install or update " + p.Name + " to change this."
@@ -233,7 +238,13 @@ func (m *Manager) SetSetting(ctx context.Context, id, settingID string, value in
 	}
 
 	if s.Target.Flag == "" {
-		return settings.Write(install.ServerDir(m.Base(), id), *s, value)
+		dir := install.ServerDir(m.Base(), id)
+		if d2glSetting(p, *s) && s.Target.Format == "ini" {
+			if err := ensureD2GLINI(dir, s.Target.File); err != nil {
+				return err
+			}
+		}
+		return settings.Write(dir, *s, value)
 	}
 
 	on, ok := value.(bool)
@@ -266,4 +277,14 @@ func component(p *spec.Profile, id string) *spec.Component {
 		}
 	}
 	return nil
+}
+
+// d2glSetting reports whether s belongs to a d2gl component.
+func d2glSetting(p *spec.Profile, s spec.Setting) bool {
+	for _, c := range p.Components {
+		if c.ID == s.Component {
+			return c.Kind == "d2gl"
+		}
+	}
+	return false
 }

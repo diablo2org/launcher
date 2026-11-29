@@ -98,10 +98,11 @@ func TestBoxes(t *testing.T) {
 
 	// Defaults, then component flags, then the player's, without the
 	// duplicate -3dfx; then the d2gl profile per box.
-	if want := []string{"-skiptobnet", "-3dfx", "-w", "-config", "main"}; !reflect.DeepEqual(boxes[0].Args, want) {
+	// -w is dropped with d2gl, which runs windowed through its own fullscreen setting.
+	if want := []string{"-skiptobnet", "-3dfx", "-config", "main"}; !reflect.DeepEqual(boxes[0].Args, want) {
 		t.Errorf("box 1 args = %q, want %q", boxes[0].Args, want)
 	}
-	if want := []string{"-skiptobnet", "-3dfx", "-w", "-config", "loader"}; !reflect.DeepEqual(boxes[2].Args, want) {
+	if want := []string{"-skiptobnet", "-3dfx", "-config", "loader"}; !reflect.DeepEqual(boxes[2].Args, want) {
 		t.Errorf("box 3 args = %q, want %q", boxes[2].Args, want)
 	}
 }

@@ -146,6 +146,13 @@
   }
 
   const maxBoxes = $derived(Math.max(1, profile?.launch?.maxInstances ?? 1));
+  // The settings tab of the d2gl component, if the profile gives it one: the
+  // D2GL profile and resolution choices go there, beside d2gl's own settings.
+  const d2glGroup = $derived.by(() => {
+    const ids = new Set((profile?.components ?? []).filter((c) => c.kind === "d2gl").map((c) => c.id));
+    for (const [name, values] of groups) if (values.some((v) => v.setting.component && ids.has(v.setting.component))) return name;
+    return null;
+  });
   const d2glOn = $derived((profile?.components ?? []).some((c) => c.kind === "d2gl" && (data?.choices?.components ?? {})[c.id]));
 
   // Closing mid-send would lose the result, so the modal stays until it's in.
@@ -166,6 +173,44 @@
     <p class="title text-[13px]">{title}</p>
     {#if description}<p class="mt-1 text-[11px] text-muted">{description}</p>{/if}
   </div>
+{/snippet}
+
+{#snippet d2glRows()}
+        {#if d2glOn && maxBoxes > 1}
+          <div class="flex items-center gap-4 border-b border-line py-4">
+            {@render row("Separate D2GL profiles", "The first box uses d2gl_main.ini and the rest d2gl_loader.ini, so each can keep its own resolution.", false)}
+            <Toggle
+              label="Separate D2GL profiles"
+              checked={data!.choices!.splitD2gl}
+              onchange={(on) => run(() => ServerService.SetInstances(info!.id, data!.choices!.instances, on))}
+            />
+          </div>
+
+          {#if data!.choices!.splitD2gl}
+            {#each [["Main box resolution", "main"], ["Loader box resolution", "loader"]] as [label, which] (which)}
+              <div class="flex items-center gap-4 border-b border-line py-4">
+                {@render row(label, "Written to that box's D2GL profile before launch. Default leaves it as D2GL has it.", false)}
+                <select
+                  class="h-8 w-36 rounded-[3px] border border-edge bg-panel px-2 text-[12px]"
+                  aria-label={label}
+                  value={which === "main" ? data!.choices!.d2glMainResolution : data!.choices!.d2glLoaderResolution}
+                  onchange={(e) => {
+                    const c = data!.choices!;
+                    const main = which === "main" ? e.currentTarget.value : c.d2glMainResolution;
+                    const loader = which === "loader" ? e.currentTarget.value : c.d2glLoaderResolution;
+                    run(() => ServerService.SetD2GLResolutions(info!.id, main, loader));
+                  }}
+                >
+                  <option value="">Default</option>
+                  {#each data!.choices!.d2glResolutions ?? [] as r (r)}
+                    <option value={r}>{r.replace("x", " × ")}</option>
+                  {/each}
+                </select>
+              </div>
+            {/each}
+          {/if}
+        {/if}
+
 {/snippet}
 
 {#snippet settingRow(v: SettingValue)}
@@ -450,39 +495,8 @@
           </div>
         {/if}
 
-        {#if d2glOn && maxBoxes > 1}
-          <div class="flex items-center gap-4 border-b border-line py-4">
-            {@render row("Separate D2GL profiles", "The first box uses d2gl_main.ini and the rest d2gl_loader.ini, so each can keep its own resolution.", false)}
-            <Toggle
-              label="Separate D2GL profiles"
-              checked={data.choices.splitD2gl}
-              onchange={(on) => run(() => ServerService.SetInstances(info!.id, data!.choices!.instances, on))}
-            />
-          </div>
-
-          {#if data.choices.splitD2gl}
-            {#each [["Main box resolution", "main"], ["Loader box resolution", "loader"]] as [label, which] (which)}
-              <div class="flex items-center gap-4 border-b border-line py-4">
-                {@render row(label, "Written to that box's D2GL profile before launch. Default leaves it as D2GL has it.", false)}
-                <select
-                  class="h-8 w-36 rounded-[3px] border border-edge bg-panel px-2 text-[12px]"
-                  aria-label={label}
-                  value={which === "main" ? data.choices.d2glMainResolution : data.choices.d2glLoaderResolution}
-                  onchange={(e) => {
-                    const c = data!.choices!;
-                    const main = which === "main" ? e.currentTarget.value : c.d2glMainResolution;
-                    const loader = which === "loader" ? e.currentTarget.value : c.d2glLoaderResolution;
-                    run(() => ServerService.SetD2GLResolutions(info!.id, main, loader));
-                  }}
-                >
-                  <option value="">Default</option>
-                  {#each data.choices.d2glResolutions ?? [] as r (r)}
-                    <option value={r}>{r.replace("x", " × ")}</option>
-                  {/each}
-                </select>
-              </div>
-            {/each}
-          {/if}
+        {#if !d2glGroup}
+          {@render d2glRows()}
         {/if}
 
         {#each gameSettings as v (v.setting.id)}
@@ -530,6 +544,9 @@
           </div>
         {/if}
       {:else}
+        {#if tab === d2glGroup && profile && data?.choices}
+          {@render d2glRows()}
+        {/if}
         {#each groups.find(([n]) => n === tab)?.[1] ?? [] as v (v.setting.id)}
           {@render settingRow(v)}
         {/each}
