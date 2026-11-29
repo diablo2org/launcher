@@ -55,3 +55,35 @@ func TestWineStatusNative(t *testing.T) {
 		t.Errorf("SetupWine with no Wine host: %v", err)
 	}
 }
+
+func TestTurnOffConflicts(t *testing.T) {
+	p := rendererProfile()
+	tests := []struct {
+		name          string
+		chosen        map[string]string
+		comp, version string
+		want          map[string]string
+	}{
+		{"a shipped version turns the conflict off", map[string]string{"hd": "3.0"}, "d2gl", "1.3.3",
+			map[string]string{"hd": "", "d2gl": "1.3.3"}},
+		{"Custom turns nothing off", map[string]string{"hd": "custom"}, "d2gl", "custom",
+			map[string]string{"hd": "custom", "d2gl": "custom"}},
+		{"Custom on one side, shipped on the other", map[string]string{"hd": "3.0"}, "d2gl", "custom",
+			map[string]string{"hd": "3.0", "d2gl": "custom"}},
+		{"a Custom component stays on", map[string]string{"hd": "custom"}, "d2gl", "1.3.3",
+			map[string]string{"hd": "custom", "d2gl": "1.3.3"}},
+		{"turning off touches nothing", map[string]string{"hd": "3.0"}, "d2gl", "",
+			map[string]string{"hd": "3.0", "d2gl": ""}},
+	}
+	for _, tt := range tests {
+		got := map[string]string{}
+		for k, v := range tt.chosen {
+			got[k] = v
+		}
+		got[tt.comp] = tt.version
+		turnOffConflicts(p, got, tt.comp, tt.version)
+		if !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("%s: %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}

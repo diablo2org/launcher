@@ -102,20 +102,7 @@ func (m *Manager) SetComponent(ctx context.Context, id, comp, version string) er
 	srv := m.state.Server(id)
 	srv.Components[comp] = version
 
-	// Turning a component on turns off anything it conflicts with, whichever
-	// side declared the conflict.
-	if version != "" {
-		for _, c := range p.Components {
-			for _, other := range c.Conflicts {
-				switch {
-				case c.ID == comp:
-					srv.Components[other] = ""
-				case other == comp:
-					srv.Components[c.ID] = ""
-				}
-			}
-		}
-	}
+	turnOffConflicts(p, srv.Components, comp, version)
 
 	return m.save()
 }
@@ -287,4 +274,30 @@ func d2glSetting(p *spec.Profile, s spec.Setting) bool {
 		}
 	}
 	return false
+}
+
+// turnOffConflicts turns off whatever comp, just set to version, conflicts
+// with, whichever side declared the conflict. Conflicts are between the files
+// the server ships, so they don't apply to Custom, where the player brings
+// their own files: choosing Custom turns nothing off, and a Custom component
+// stays as it is when a conflicting one is turned on.
+func turnOffConflicts(p *spec.Profile, chosen map[string]string, comp, version string) {
+	if version == "" || version == CustomVersion {
+		return
+	}
+	off := func(id string) {
+		if chosen[id] != CustomVersion {
+			chosen[id] = ""
+		}
+	}
+	for _, c := range p.Components {
+		for _, other := range c.Conflicts {
+			switch {
+			case c.ID == comp:
+				off(other)
+			case other == comp:
+				off(c.ID)
+			}
+		}
+	}
 }
