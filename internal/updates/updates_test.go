@@ -225,9 +225,9 @@ func TestPackageURL(t *testing.T) {
 }
 
 func TestCheckOffersPackageOffWindows(t *testing.T) {
-	old := hostOS
-	hostOS = "linux"
-	defer func() { hostOS = old }()
+	old, oldSelf := hostOS, selfUpdate
+	hostOS, selfUpdate = "linux", func() bool { return false }
+	defer func() { hostOS, selfUpdate = old, oldSelf }()
 
 	// A release with a valid Windows installer: off Windows it isn't used.
 	c, latest := releaseServer(t, "new installer", "sha256:"+sha("new installer"), "")
@@ -237,5 +237,47 @@ func TestCheckOffersPackageOffWindows(t *testing.T) {
 	}
 	if r.Installer != nil {
 		t.Errorf("a Windows installer was offered on Linux: %+v", r.Installer)
+	}
+}
+
+// Where the launcher can replace itself, this system's package is what it
+// updates from, with its hash; a Windows installer still never is.
+func TestCheckSelfUpdatePackage(t *testing.T) {
+	old, oldSelf := hostOS, selfUpdate
+	hostOS, selfUpdate = "darwin", func() bool { return true }
+	defer func() { hostOS, selfUpdate = old, oldSelf }()
+
+	body := "dmg bytes"
+	name := "launcher-v0.2.0-universal.dmg"
+	var srv *httptest.Server
+	srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		base := srv.URL + "/releases/download/v0.2.0/"
+		if r.URL.Path != "/latest" {
+			http.NotFound(w, r)
+			return
+		}
+		fmt.Fprintf(w, `{"tag_name":"v0.2.0","html_url":"https://github.com/diablo2org/launcher/releases/tag/v0.2.0","assets":[
+			{"name":"launcher-amd64-installer.exe","size":3,"browser_download_url":%q,"digest":%q},
+			{"name":%q,"size":%d,"browser_download_url":%q,"digest":%q}]}`,
+			base+"launcher-amd64-installer.exe", "sha256:"+sha("exe"), name, len(body), base+name, "sha256:"+sha(body))
+	}))
+	t.Cleanup(srv.Close)
+	oldLatest, oldPrefix := LatestURL, downloadPrefix
+	UseSource(srv.URL)
+	t.Cleanup(func() { LatestURL, downloadPrefix = oldLatest, oldPrefix })
+	u, _ := url.Parse(srv.URL)
+	c := fetch.New([]string{u.Hostname()}, fetch.WithHTTPClient(srv.Client()))
+
+	r, err := Check(context.Background(), c, LatestURL, "v0.1.0")
+	if err != nil || r == nil || r.Installer == nil {
+		t.Fatalf("Check = %+v, %v", r, err)
+	}
+	if r.Installer.Name != name || r.Installer.SHA256 != sha(body) {
+		t.Errorf("installer = %+v, want the dmg", r.Installer)
+	}
+
+	selfUpdate = func() bool { return false }
+	if r, _ := Check(context.Background(), c, LatestURL, "v0.1.0"); r == nil || r.Installer != nil {
+		t.Errorf("a launcher that can't replace itself got %+v", r)
 	}
 }

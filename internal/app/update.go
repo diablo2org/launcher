@@ -21,9 +21,10 @@ type LauncherUpdateProgress struct {
 	Total int64 `json:"total"`
 }
 
-// InstallUpdate downloads the newest launcher's installer, checks it against
-// the release's SHA-256, starts it, and closes the launcher so its files can
-// be replaced. The player sees the installer and finishes it themselves.
+// InstallUpdate downloads the newest launcher's update file, checks it
+// against the release's SHA-256, applies it, and closes the launcher. On
+// Windows the player then finishes the installer; on macOS and Linux the new
+// launcher replaces this one and starts by itself.
 func (s *ServerService) InstallUpdate(ctx context.Context) error {
 	if s.host.Updates == nil || s.host.RunInstaller == nil || s.host.Quit == nil || s.host.UpdatesDir == "" {
 		return errors.New("updating isn't available")
@@ -66,7 +67,7 @@ func (s *ServerService) InstallUpdate(ctx context.Context) error {
 		slog.Error("start launcher installer", "err", err)
 		return err
 	}
-	slog.Info("launcher installer started, closing", "version", r.Version)
+	slog.Info("launcher update applied, closing", "version", r.Version)
 	s.host.Quit()
 
 	return nil

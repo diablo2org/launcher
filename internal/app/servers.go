@@ -27,7 +27,8 @@ type Host struct {
 	OpenFolder func(path string) error
 	// UpdatesDir is the launcher's own folder for downloaded installers.
 	UpdatesDir string
-	// RunInstaller starts a downloaded launcher installer.
+	// RunInstaller applies a downloaded update (updates.Apply): starts the
+	// installer on Windows, swaps in the new app on macOS and Linux.
 	RunInstaller func(path string) error
 	// Quit closes the launcher.
 	Quit func()

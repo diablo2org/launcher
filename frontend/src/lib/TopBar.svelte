@@ -86,7 +86,7 @@
         <button
           class="title mr-2 flex h-8 items-center gap-1.5 rounded-[3px] border border-date/40 px-3 text-[11px] !text-date transition-colors hover:border-date hover:!text-title"
           title={app.update.installer
-            ? `Downloads the ${app.update.version} installer (${bytes(app.update.installer.size)}), checks it, and runs it. The launcher closes while it installs.`
+            ? `Downloads ${app.update.version} (${bytes(app.update.installer.size)}), checks it, and installs it. The launcher restarts.`
             : `Downloads ${app.update.version}. Install it as you did this one.`}
           onclick={() =>
             app.update!.installer ? app.installUpdate() : Browser.OpenURL(app.update!.download || app.update!.url)}

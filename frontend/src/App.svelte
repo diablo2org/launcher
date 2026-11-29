@@ -83,7 +83,8 @@
       {:else if app.page === "wine"}
         <WineSetupPage />
       {:else if app.page === "install"}
-        <div class="h-full overflow-y-auto">
+        <div class="h-full overflow-y-auto px-10 pt-8 pb-10">
+          <div class="mx-auto max-w-3xl">
           <GetDiablo
             fromSettings
             picked={app.favourites.map((id) => app.info(id)).filter((s) => s !== undefined)}
@@ -92,6 +93,7 @@
               app.page = app.selected ? "launch" : "catalog";
             }}
           />
+          </div>
         </div>
       {:else if app.current?.profile}
         {#key app.selected}

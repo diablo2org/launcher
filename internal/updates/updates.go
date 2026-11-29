@@ -23,8 +23,10 @@ type Release struct {
 	Version string `json:"version"`
 	// URL is the release page.
 	URL string `json:"url"`
-	// Installer is nil when the release has no installer for this machine
-	// with a known hash; then the player is sent to the release page.
+	// Installer is what this machine updates itself from, with a known
+	// hash: the installer on Windows, the .dmg on macOS and the AppImage on
+	// Linux where the running launcher can replace itself (Apply). Nil when
+	// there's none; then the player gets Download or the release page.
 	Installer *Installer `json:"installer"`
 	// Download is the package for this system that the player downloads
 	// and installs themselves, where the launcher doesn't update itself
@@ -99,11 +101,17 @@ func Check(ctx context.Context, c *fetch.Client, latestURL, current string) (*Re
 	rel := &Release{Version: r.TagName, URL: r.HTMLURL}
 
 	// Without an installer there's still the release page, so a problem
-	// finding one isn't an error.
-	// Only Windows updates in place; elsewhere a Windows installer would
-	// hide the package for this system.
-	if hostOS == "windows" {
-		rel.Installer, _ = installer(ctx, c, r.TagName, r.Assets)
+	// finding one isn't an error. Windows runs its installer; macOS and
+	// Linux replace the running launcher with this system's package, when
+	// it can (selfUpdate). A Windows installer is never offered elsewhere.
+	switch {
+	case hostOS == "windows":
+		rel.Installer, _ = installer(ctx, c, r.TagName, r.Assets, func(name string) bool {
+			return strings.HasSuffix(name, "-"+runtime.GOARCH+"-installer.exe") && !strings.ContainsAny(name, `/\`)
+		})
+	case packageSuffix(hostOS, runtime.GOARCH) != "" && selfUpdate():
+		want := "launcher-" + r.TagName + packageSuffix(hostOS, runtime.GOARCH)
+		rel.Installer, _ = installer(ctx, c, r.TagName, r.Assets, func(name string) bool { return name == want })
 	}
 	rel.Download = packageURL(r.TagName, r.Assets, hostOS, runtime.GOARCH)
 
@@ -112,6 +120,10 @@ func Check(ctx context.Context, c *fetch.Client, latestURL, current string) (*Re
 
 // hostOS is the system updates are for; tests change it.
 var hostOS = runtime.GOOS
+
+// selfUpdate reports whether the running launcher can replace itself with
+// this system's package (CanApply); tests change it.
+var selfUpdate = CanApply
 
 // packageSuffix ends the name CI gives each system's package, as in
 // launcher-v1.2.3-universal.dmg. Windows has its installer instead.
@@ -151,10 +163,10 @@ type asset struct {
 	Digest string `json:"digest"`
 }
 
-// installer picks this machine's installer, as CI names it, and finds its
-// SHA-256: GitHub's digest, else the release's checksums file.
-func installer(ctx context.Context, c *fetch.Client, tag string, assets []asset) (*Installer, error) {
-	want := "-" + runtime.GOARCH + "-installer.exe"
+// installer picks the release file this machine updates from, as CI names
+// it, and finds its SHA-256: GitHub's digest, else the release's checksums
+// file.
+func installer(ctx context.Context, c *fetch.Client, tag string, assets []asset, want func(name string) bool) (*Installer, error) {
 	base := downloadPrefix + tag + "/"
 
 	var found, sums *asset
@@ -164,14 +176,14 @@ func installer(ctx context.Context, c *fetch.Client, tag string, assets []asset)
 			continue
 		}
 		switch {
-		case strings.HasSuffix(a.Name, want) && !strings.ContainsAny(a.Name, `/\`):
+		case want(a.Name):
 			found = a
 		case a.Name == checksums:
 			sums = a
 		}
 	}
 	if found == nil {
-		return nil, fmt.Errorf("no %s installer in %s", runtime.GOARCH, tag)
+		return nil, fmt.Errorf("no update file for %s/%s in %s", hostOS, runtime.GOARCH, tag)
 	}
 	if found.Size <= 0 || found.Size > MaxInstaller {
 		return nil, fmt.Errorf("%s: unexpected size %d", found.Name, found.Size)
@@ -261,7 +273,8 @@ func Download(ctx context.Context, c *fetch.Client, inst *Installer, dir string,
 	if inst == nil {
 		return "", fmt.Errorf("no installer")
 	}
-	if strings.ContainsAny(inst.Name, `/\:`) || !strings.HasSuffix(inst.Name, "-installer.exe") {
+	if strings.ContainsAny(inst.Name, `/\:`) || !(strings.HasSuffix(inst.Name, "-installer.exe") ||
+		strings.HasSuffix(inst.Name, "-universal.dmg") || strings.HasSuffix(inst.Name, "-x86_64.AppImage")) {
 		return "", fmt.Errorf("unexpected installer name %q", inst.Name)
 	}
 

@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -130,7 +129,7 @@ func main() {
 		// The installer runs on its own, shown to the player, and replaces
 		// this launcher once it has closed.
 		UpdatesDir:   filepath.Join(dataDir, "updates"),
-		RunInstaller: func(path string) error { return exec.Command(path).Start() },
+		RunInstaller: updates.Apply,
 		// Quit from a frontend call returns first, so the call completes.
 		Quit:       func() { go func() { time.Sleep(300 * time.Millisecond); a.Quit() }() },
 		OpenFolder: func(path string) error { return a.Env.OpenFileManager(path, false) },

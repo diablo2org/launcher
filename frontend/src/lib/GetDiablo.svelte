@@ -231,13 +231,21 @@
   const allDone = $derived(result?.ok === true && (!first || serverState === "done" || serverState === "failed"));
 </script>
 
-<p class="text-[11px] text-muted">Step {stepNumber} of {total}</p>
+<!-- From Settings there's no server step before this one. -->
+<p class="text-[11px] text-muted">
+  Step {fromSettings ? stepNumber - 1 : stepNumber} of {fromSettings ? total - 1 : total}
+</p>
 
 {#if step === "choose"}
-  <h1 class="title mt-2 text-[26px]">Get Diablo II</h1>
+  <h1 class="title mt-2 text-[26px]">{fromSettings ? "Install Diablo II" : "Get Diablo II"}</h1>
   <p class="mt-3 max-w-2xl text-[13px] leading-relaxed text-body">
-    Servers run on top of Diablo II and Lord of Destruction. Each server gets its own folder inside your game, so the game itself
-    is never changed.
+    {#if fromSettings}
+      Install a fresh copy of Diablo II and Lord of Destruction from Blizzard, or point the launcher at one you have. It becomes the
+      game every server runs on; your servers' own folders are set up in it again on their next update.
+    {:else}
+      Servers run on top of Diablo II and Lord of Destruction. Each server gets its own folder inside your game, so the game itself
+      is never changed.
+    {/if}
   </p>
 
   <div class="mt-6 grid grid-cols-2 gap-3">
@@ -354,7 +362,7 @@
         <button class="title text-[12px] !text-muted hover:!text-title" onclick={finish}>Skip for now</button>
       {/if}
     {/if}
-    <button class="title text-[12px] !text-muted hover:!text-title" onclick={onBack}>Back</button>
+    <button class="title text-[12px] !text-muted hover:!text-title" onclick={onBack}>{fromSettings ? "Cancel" : "Back"}</button>
   </div>
 {:else if step === "keys"}
   <h1 class="title mt-2 text-[26px]">Your CD keys</h1>
