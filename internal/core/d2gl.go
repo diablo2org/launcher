@@ -134,19 +134,27 @@ func ensureD2GLINI(dir, rel string) error {
 	return os.WriteFile(path, seed, 0o644)
 }
 
-// applyD2GLWindowed makes the Windowed choice reach d2gl, which ignores -w
-// (and won't start with it): its own fullscreen key, in every file the boxes
-// use. Box resolutions applied after it still force windowed.
-func applyD2GLWindowed(dir string, windowed, split bool) error {
-	value := "true"
-	if windowed {
-		value = "false"
-	}
+// applyD2GLWindowed makes the Windowed choice reach d2gl, which won't start
+// with -w: its own fullscreen key goes off, in every file the boxes use.
+func applyD2GLWindowed(dir string, split bool) error {
 	for _, rel := range d2glINIs(split) {
 		if err := ensureD2GLINI(dir, rel); err != nil {
 			return err
 		}
-		if err := settings.SetINIKeys(dir, rel, "Screen", map[string]string{"fullscreen": value}); err != nil {
+		if err := settings.SetINIKeys(dir, rel, "Screen", map[string]string{"fullscreen": "false"}); err != nil {
+			return fmt.Errorf("%s: %w", rel, err)
+		}
+	}
+	return nil
+}
+
+// clearD2GLWindowed puts d2gl back to fullscreen when the player turns
+// Windowed off, in whichever of its files exist. It's done once, then: what
+// they choose in d2gl's own menu afterwards stays.
+func clearD2GLWindowed(dir string) error {
+	for _, rel := range []string{"d2gl.ini", "d2gl_main.ini", "d2gl_loader.ini"} {
+		err := settings.SetINIKeys(dir, rel, "Screen", map[string]string{"fullscreen": "true"})
+		if err != nil && !errors.Is(err, settings.ErrFileMissing) {
 			return fmt.Errorf("%s: %w", rel, err)
 		}
 	}

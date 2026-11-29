@@ -64,22 +64,56 @@ func TestD2GLProfilesLeftAloneWhenNotSplit(t *testing.T) {
 	}
 }
 
-func TestApplyD2GLWindowed(t *testing.T) {
+func TestD2GLWindowed(t *testing.T) {
 	dir := t.TempDir()
-	if err := applyD2GLWindowed(dir, true, false); err != nil {
+	if err := clearD2GLWindowed(dir); err != nil {
 		t.Fatal(err)
 	}
-	data, _ := os.ReadFile(filepath.Join(dir, "d2gl.ini"))
-	if !strings.Contains(string(data), "fullscreen=false") {
-		t.Errorf("d2gl.ini = %q", data)
+	if files, _ := os.ReadDir(dir); len(files) != 0 {
+		t.Errorf("turning Windowed off created %v", files)
 	}
-	if err := applyD2GLWindowed(dir, false, true); err != nil {
+
+	if err := applyD2GLWindowed(dir, true); err != nil {
 		t.Fatal(err)
 	}
 	for _, rel := range []string{"d2gl_main.ini", "d2gl_loader.ini"} {
-		data, _ := os.ReadFile(filepath.Join(dir, rel))
-		if !strings.Contains(string(data), "fullscreen=true") {
-			t.Errorf("%s = %q", rel, data)
+		if data, _ := os.ReadFile(filepath.Join(dir, rel)); !strings.Contains(string(data), "fullscreen=false") {
+			t.Errorf("on: %s = %q", rel, data)
 		}
+	}
+	if err := clearD2GLWindowed(dir); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(filepath.Join(dir, "d2gl_main.ini")); !strings.Contains(string(data), "fullscreen=true") {
+		t.Errorf("off: %q", data)
+	}
+}
+
+// Play leaves d2gl's own fullscreen choice alone unless Windowed is on.
+func TestPlayLeavesD2GLFullscreen(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	h.m.SetComponent(ctx, "slash", "d2gl", "1.3.3")
+	if err := h.m.Update(ctx, "slash", true, nil); err != nil {
+		t.Fatal(err)
+	}
+	before := h.read(t, "d2gl.ini")
+	if err := h.m.Play(ctx, "slash"); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.read(t, "d2gl.ini"); got != before {
+		t.Errorf("Play without Windowed changed d2gl.ini: %q", got)
+	}
+
+	h.m.SetSetting(ctx, "slash", "windowed", true)
+	if err := h.m.Play(ctx, "slash"); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.read(t, "d2gl.ini"); !strings.Contains(got, "fullscreen=false") {
+		t.Errorf("Windowed on: %q", got)
+	}
+	h.m.SetSetting(ctx, "slash", "windowed", false)
+	if got := h.read(t, "d2gl.ini"); !strings.Contains(got, "fullscreen=true") {
+		t.Errorf("Windowed off: %q", got)
 	}
 }

@@ -1134,9 +1134,11 @@ func (m *Manager) Play(ctx context.Context, id string) error {
 	}
 
 	dir := install.ServerDir(base, id)
-	if d2glOn(p, c.Components) {
-		windowed := slices.Contains(c.Flags, launch.WindowedFlag) || slices.Contains(p.Launch.DefaultFlags, launch.WindowedFlag)
-		if err := applyD2GLWindowed(dir, windowed, c.SplitD2GL); err != nil {
+	windowed := slices.Contains(c.Flags, launch.WindowedFlag) || slices.Contains(p.Launch.DefaultFlags, launch.WindowedFlag)
+	if windowed && d2glOn(p, c.Components) {
+		// Only when Windowed is on: otherwise d2gl's own choice, made in its
+		// options menu in game, is left alone.
+		if err := applyD2GLWindowed(dir, c.SplitD2GL); err != nil {
 			return err
 		}
 	}

@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/diablo2org/launcher/internal/install"
+	"github.com/diablo2org/launcher/internal/launch"
 	"github.com/diablo2org/launcher/internal/settings"
 	"github.com/diablo2org/launcher/internal/spec"
 )
@@ -243,6 +245,11 @@ func (m *Manager) SetSetting(ctx context.Context, id, settingID string, value in
 	defer m.mu.Unlock()
 
 	srv := m.state.Server(id)
+	if s.Target.Flag == launch.WindowedFlag && !on && slices.Contains(srv.Flags, launch.WindowedFlag) {
+		if err := clearD2GLWindowed(install.ServerDir(m.state.BasePath, id)); err != nil {
+			return err
+		}
+	}
 	flags := []string{}
 	for _, f := range srv.Flags {
 		if f != s.Target.Flag {
