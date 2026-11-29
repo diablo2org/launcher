@@ -36,7 +36,7 @@
             <p class="title mt-0.5 text-[12px] !text-date">{date(item.date)}</p>
           {/if}
           {#if item.summary}
-            <p class="mt-2.5 text-[12px] leading-[1.45] text-body">{item.summary}</p>
+            <p class="mt-2.5 whitespace-pre-line text-[12px] leading-[1.45] text-body">{item.summary}</p>
           {/if}
         </li>
       {/each}
