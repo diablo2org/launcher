@@ -181,7 +181,7 @@
         {/if}
 
         <button
-          class="title h-12 w-56 shrink-0 rounded-[3px] bg-accent text-[15px] tracking-wide !text-white shadow-[0_0_24px_rgba(0,0,0,0.5)] transition hover:brightness-110 disabled:opacity-60 disabled:hover:brightness-100"
+          class="title h-12 min-w-56 shrink-0 whitespace-nowrap rounded-[3px] bg-accent px-8 text-[15px] tracking-wide !text-white shadow-[0_0_24px_rgba(0,0,0,0.5)] transition hover:brightness-110 disabled:opacity-60 disabled:hover:brightness-100"
           disabled={!action || data.busy !== "" || data.checking || loggingIn}
           onclick={() => action?.run()}
         >
