@@ -108,6 +108,33 @@ ShowInstDetails show # This will always show the installation details.
 
 Function .onInit
    !insertmacro wails.checkArchitecture
+
+   # An update installs where the launcher already is: the folder recorded at the last install (InstallLocation),
+   # or, for installs from before that was recorded, the folder of its uninstaller.
+   SetRegView 64
+   !if "${WAILS_INSTALL_SCOPE}" == "user"
+       ReadRegStr $0 HKCU "${UNINST_KEY}" "InstallLocation"
+       StrCmp $0 "" 0 +2
+       ReadRegStr $0 HKCU "${UNINST_KEY}" "UninstallString"
+   !else
+       ReadRegStr $0 HKLM "${UNINST_KEY}" "InstallLocation"
+       StrCmp $0 "" 0 +2
+       ReadRegStr $0 HKLM "${UNINST_KEY}" "UninstallString"
+   !endif
+   StrCmp $0 "" done
+   # UninstallString is "<folder>\uninstall.exe", quoted: drop the quotes, then the file name.
+   StrCpy $1 $0 1
+   StrCmp $1 '"' 0 +2
+   StrCpy $0 $0 "" 1
+   StrCpy $1 $0 1 -1
+   StrCmp $1 '"' 0 +2
+   StrCpy $0 $0 -1
+   IfFileExists "$0\*.*" setdir 0
+   ${GetParent} $0 $0
+   IfFileExists "$0\*.*" setdir done
+   setdir:
+   StrCpy $INSTDIR $0
+   done:
 FunctionEnd
 
 Section
@@ -140,8 +167,10 @@ Section
     # full one. Its SetRegView 64 still applies.
     !if "${WAILS_INSTALL_SCOPE}" == "user"
         WriteRegStr HKCU "${UNINST_KEY}" "DisplayVersion" "${INFO_PRODUCTVERSION_TEXT}"
+        WriteRegStr HKCU "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
     !else
         WriteRegStr HKLM "${UNINST_KEY}" "DisplayVersion" "${INFO_PRODUCTVERSION_TEXT}"
+        WriteRegStr HKLM "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
     !endif
 SectionEnd
 
