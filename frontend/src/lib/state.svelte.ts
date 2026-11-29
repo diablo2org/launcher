@@ -173,6 +173,9 @@ class AppState {
   selected = $state("");
   page = $state<Page>("launch");
   settingsOpen = $state(false);
+  // The tab Settings opens on, when something opens it for a reason ("General"
+  // for the Diablo II folder); "" for its usual one.
+  settingsTab = $state("");
   version = $state("");
   update = $state<Release | null>(null);
   // The new launcher's download, while it's under way.

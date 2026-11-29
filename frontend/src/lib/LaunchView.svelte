@@ -36,7 +36,14 @@
   });
 
   const action = $derived.by((): { label: string; run: () => void } | null => {
-    if (!app.baseReady) return { label: "Settings", run: () => (app.settingsOpen = true) };
+    if (!app.baseReady)
+      return {
+        label: "Settings",
+        run: () => {
+          app.settingsTab = "General";
+          app.settingsOpen = true;
+        },
+      };
     if (!status) return null;
     if (status.error) return { label: "Retry", run: () => data.refresh() };
     if (!status.installed) return { label: "Install", run: () => data.update() };
