@@ -14,7 +14,7 @@
     !define INFO_PRODUCTNAME "D2 Launcher"
 !endif
 !ifndef INFO_PRODUCTVERSION
-    !define INFO_PRODUCTVERSION "0.3.3"
+    !define INFO_PRODUCTVERSION "0.3.4"
 !endif
 !ifndef INFO_COPYRIGHT
     !define INFO_COPYRIGHT "(c) 2026 diablo2org contributors"
