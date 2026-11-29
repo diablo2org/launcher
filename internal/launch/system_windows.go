@@ -32,6 +32,12 @@ func (SystemRegistry) GatewayList() ([]string, error) {
 	if errors.Is(err, registry.ErrNotExist) {
 		return nil, nil
 	}
+	if errors.Is(err, registry.ErrUnexpectedType) {
+		// Not the multi-string the game writes and reads, so the game can't
+		// use it either: start afresh, and SetGatewayList rewrites it with
+		// the right type.
+		return nil, nil
+	}
 
 	return values, err
 }
@@ -59,7 +65,8 @@ func (SystemRegistry) String(name string) (string, error) {
 	defer k.Close()
 
 	value, _, err := k.GetStringValue(name)
-	if errors.Is(err, registry.ErrNotExist) {
+	if errors.Is(err, registry.ErrNotExist) || errors.Is(err, registry.ErrUnexpectedType) {
+		// A value of another type reads as unset; SetString replaces it.
 		return "", nil
 	}
 
