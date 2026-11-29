@@ -4,7 +4,7 @@
   "id": "hellforged",
   "name": "Hellforged",
   "summary": "Diablo II v1.09d gameplay on 1.14d, on a cloud realm with game servers near you.",
-  "version": 10,
+  "version": 11,
   "hosts": [
     "hf-files.diablo2.org",
     "hf-api.diablo2.org",
@@ -126,14 +126,17 @@
   },
   "branding": {
     "logo": {
+      "url": "https://hf-files.diablo2.org/branding/wordmark.png",
+      "sha256": "2bbe1dc4b8d8b9a2271e49a96215db4d201ad8d9529577997a6540cc37d67a54"
+    },
+    "icon": {
       "url": "https://hf-files.diablo2.org/branding/logo.png",
       "sha256": "6980dea10c4c744de0ca261a36f60abaa87eaf6ea9b23def2daeec042a6069aa"
     },
     "background": {
-      "url": "https://hf-files.diablo2.org/branding/launcher-background.jpg",
-      "sha256": "ed68b103153b59b47137ec453ea770a7340e133407184020567e27ef85ecaf7e"
+      "url": "https://hf-files.diablo2.org/branding/background.jpg",
+      "sha256": "a305bf03ed455efce313d7ff1b52278dcade4e04de6c576b72c42523dbb96c58"
     },
-    "backgroundHasLogo": true,
     "accent": "#e0731f"
   }
 }
