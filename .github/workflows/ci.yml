@@ -60,9 +60,29 @@ jobs:
       - name: Install NSIS
         shell: pwsh
         run: |
-          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
-            choco install nsis -y --no-progress
-            "C:\Program Files (x86)\NSIS" | Out-File -FilePath $env:GITHUB_PATH -Append
+          $makensis = Get-Command makensis -ErrorAction SilentlyContinue
+          if (-not $makensis) {
+            for ($attempt = 1; $attempt -le 3; $attempt++) {
+              choco install nsis -y --no-progress
+              if ($LASTEXITCODE -eq 0) { break }
+              if ($attempt -lt 3) { Start-Sleep -Seconds 30 }
+            }
+            if ($LASTEXITCODE -ne 0) {
+              throw "NSIS installation failed after 3 attempts"
+            }
+
+            $nsisDir = @(
+              "${env:ProgramFiles}\NSIS",
+              "${env:ProgramFiles(x86)}\NSIS",
+              "C:\ProgramData\chocolatey\bin"
+            ) | Where-Object { Test-Path (Join-Path $_ "makensis.exe") } | Select-Object -First 1
+
+            if (-not $nsisDir) {
+              throw "NSIS was installed but makensis.exe could not be found"
+            }
+
+            $env:PATH = "$nsisDir;$env:PATH"
+            $nsisDir | Out-File -FilePath $env:GITHUB_PATH -Append
           }
 
       # A per-user installer, so installing needs no administrator rights.
