@@ -46,6 +46,9 @@ type Box struct {
 	// Env is added to the game's environment. It may hold a login ticket, so
 	// it is never logged.
 	Env []string
+	// Started, when set, is told the process id once the box has started,
+	// before the Starter returns. A starter that can't tell leaves it be.
+	Started func(pid int)
 }
 
 // d2glProfile is the d2gl config a box uses when profiles are split. d2gl
@@ -182,6 +185,33 @@ var HostPaths = Paths{
 	Sep:      string(filepath.Separator),
 }
 
+// Processes finds the game processes already running.
+type Processes interface {
+	// Running returns the ids of the processes running exe. It returns
+	// ErrRunningUnknown, or any other error, when it can't tell.
+	Running(exe string) ([]int, error)
+}
+
+// ErrRunningUnknown is a Processes that can't see the game's processes, such
+// as under Wine, so Play starts every box as it always has.
+var ErrRunningUnknown = errors.New("can't tell which boxes are running")
+
+// AllRunningError is a Play with every box the player chose still running,
+// so nothing was started.
+type AllRunningError struct {
+	Running, Chosen int
+}
+
+func (e *AllRunningError) Error() string {
+	switch {
+	case e.Chosen == 1 && e.Running == 1:
+		return "The game is already running."
+	case e.Running == e.Chosen:
+		return fmt.Sprintf("All %d boxes are running.", e.Chosen)
+	}
+	return fmt.Sprintf("%d boxes are already running, and you chose %d.", e.Running, e.Chosen)
+}
+
 // Launcher starts servers one at a time. Battle.net settings are global, so
 // two servers launching together could each pick up the other's gateway.
 type Launcher struct {
@@ -190,6 +220,10 @@ type Launcher struct {
 	start    Starter
 	paths    Paths
 	sleep    func(context.Context, time.Duration) error
+	procs    Processes
+	// started maps each game exe (exeKey) to the boxes this launcher
+	// started from it: process id to box index.
+	started map[string]map[int]int
 }
 
 // New returns a launcher using the given registry and process starter, for
@@ -201,7 +235,100 @@ func New(r Registry, start Starter) *Launcher {
 // NewWithPaths returns a launcher whose registry values hold paths as
 // mapped by paths, such as for the game running under Wine.
 func NewWithPaths(r Registry, start Starter, paths Paths) *Launcher {
-	return &Launcher{registry: r, start: start, paths: paths, sleep: sleepCtx}
+	return &Launcher{registry: r, start: start, paths: paths, sleep: sleepCtx, started: map[string]map[int]int{}}
+}
+
+// SetProcesses lets Play see the boxes already running, so it starts only
+// the ones missing. Without it every Play starts every box.
+func (l *Launcher) SetProcesses(p Processes) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.procs = p
+}
+
+// exeKey is how a game exe is compared: Windows paths ignore case.
+func exeKey(exe string) string {
+	return strings.ToLower(filepath.Clean(exe))
+}
+
+// missingBoxes is the box indices, in order, to start so that n run, given
+// the ids of the processes running and the box index of those this launcher
+// started. Boxes running that it didn't start are taken to be the lowest
+// free indices, so the main box first.
+func missingBoxes(n int, running []int, started map[int]int) []int {
+	taken := make([]bool, n)
+	unknown := 0
+	for _, pid := range running {
+		i, ok := started[pid]
+		if !ok || i < 0 || i >= n || taken[i] {
+			unknown++
+			continue
+		}
+		taken[i] = true
+	}
+
+	var missing []int
+	for i := range taken {
+		if taken[i] {
+			continue
+		}
+		if unknown > 0 {
+			unknown--
+			continue
+		}
+		missing = append(missing, i)
+	}
+	return missing
+}
+
+// toStart is the boxes of boxes to start, by index: those not running, or
+// all of them when the running ones can't be told. It forgets started
+// processes that have since closed. l.mu is held.
+func (l *Launcher) toStart(exe string, n int) ([]int, error) {
+	all := make([]int, n)
+	for i := range all {
+		all[i] = i
+	}
+	if l.procs == nil {
+		return all, nil
+	}
+
+	running, err := l.procs.Running(exe)
+	if err != nil {
+		if !errors.Is(err, ErrRunningUnknown) {
+			slog.Warn("can't see the running boxes, starting them all", "err", err)
+		}
+		return all, nil
+	}
+
+	key := exeKey(exe)
+	live := make(map[int]bool, len(running))
+	for _, pid := range running {
+		live[pid] = true
+	}
+	for pid := range l.started[key] {
+		if !live[pid] {
+			delete(l.started[key], pid)
+		}
+	}
+
+	missing := missingBoxes(n, running, l.started[key])
+	if len(missing) == 0 {
+		return nil, &AllRunningError{Running: len(running), Chosen: n}
+	}
+	if len(running) > 0 {
+		slog.Info("boxes already running", "running", len(running), "starting", len(missing))
+	}
+	return missing, nil
+}
+
+// track remembers which box a started process is. l.mu is held.
+func (l *Launcher) track(exe string, box, pid int) {
+	key := exeKey(exe)
+	if l.started[key] == nil {
+		l.started[key] = map[int]int{}
+	}
+	l.started[key][pid] = box
 }
 
 func sleepCtx(ctx context.Context, d time.Duration) error {
@@ -218,6 +345,8 @@ func sleepCtx(ctx context.Context, d time.Duration) error {
 
 // Launch points Battle.net at the server and starts its boxes, waiting delay
 // between each so the game's own startup reads of the registry don't overlap.
+// Boxes still running from before aren't started again: only the missing
+// ones are, and with none missing it's an AllRunningError.
 func (l *Launcher) Launch(ctx context.Context, base, serverDir string, p *spec.Profile, c Choices, delay time.Duration) error {
 	boxes, err := Boxes(serverDir, p, c)
 	if err != nil {
@@ -230,6 +359,11 @@ func (l *Launcher) Launch(ctx context.Context, base, serverDir string, p *spec.P
 
 	l.mu.Lock()
 	defer l.mu.Unlock()
+
+	indices, err := l.toStart(boxes[0].Exe, len(boxes))
+	if err != nil {
+		return err
+	}
 
 	if err := l.configure(base, serverDir, p); err != nil {
 		return fmt.Errorf("setting up Battle.net: %w", err)
@@ -245,12 +379,14 @@ func (l *Launcher) Launch(ctx context.Context, base, serverDir string, p *spec.P
 		}
 	}
 
-	for i, b := range boxes {
-		if i > 0 {
+	for n, i := range indices {
+		b := boxes[i]
+		if n > 0 {
 			if err := l.sleep(ctx, delay); err != nil {
 				return err
 			}
 		}
+		b.Started = func(pid int) { l.track(b.Exe, i, pid) }
 
 		if c.Env != nil {
 			env, err := c.Env(ctx, i)

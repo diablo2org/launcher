@@ -386,3 +386,101 @@ func TestWithoutD2UP(t *testing.T) {
 		t.Errorf("WithoutD2UP = %v", got)
 	}
 }
+
+func TestMissingBoxes(t *testing.T) {
+	tests := []struct {
+		name    string
+		n       int
+		running []int
+		started map[int]int
+		want    []int
+	}{
+		{"none running", 4, nil, nil, []int{0, 1, 2, 3}},
+		{"a loader died", 4, []int{10, 11, 13}, map[int]int{10: 0, 11: 1, 12: 2, 13: 3}, []int{2}},
+		{"the main box died", 4, []int{11, 12, 13}, map[int]int{10: 0, 11: 1, 12: 2, 13: 3}, []int{0}},
+		{"unknown boxes take the lowest", 4, []int{50, 51}, nil, []int{2, 3}},
+		{"known and unknown", 4, []int{11, 50}, map[int]int{11: 1}, []int{2, 3}},
+		{"known index past the count", 2, []int{13}, map[int]int{13: 3}, []int{1}},
+		{"all running", 4, []int{10, 11, 12, 13}, map[int]int{10: 0, 11: 1, 12: 2, 13: 3}, nil},
+		{"all running, unknown", 2, []int{50, 51}, nil, nil},
+		{"more running than chosen", 2, []int{50, 51, 52}, nil, nil},
+	}
+	for _, tt := range tests {
+		if got := missingBoxes(tt.n, tt.running, tt.started); !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("%s: missingBoxes = %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}
+
+type fakeProcesses struct {
+	pids []int
+	err  error
+}
+
+func (f *fakeProcesses) Running(string) ([]int, error) { return f.pids, f.err }
+
+func TestLaunchTopsUp(t *testing.T) {
+	base := t.TempDir()
+	server := filepath.Join(base, "slashdiablo")
+	os.MkdirAll(server, 0o755)
+	os.WriteFile(filepath.Join(server, "Game.exe"), []byte("exe"), 0o644)
+
+	p := profile()
+	p.Launch.MaxInstances = 4
+	c := Choices{Instances: 3, SplitD2GL: true, Components: map[string]string{"d2gl": "1"}}
+
+	reg := &fakeRegistry{strings: map[string]string{}}
+	procs := &fakeProcesses{}
+	var started []Box
+	var slept int
+	pid := 100
+	l := New(reg, func(b Box) error {
+		started = append(started, b)
+		pid++
+		b.Started(pid)
+		return nil
+	})
+	l.sleep = func(context.Context, time.Duration) error { slept++; return nil }
+	l.SetProcesses(procs)
+
+	if err := l.Launch(context.Background(), base, server, p, c, time.Second); err != nil {
+		t.Fatal(err)
+	}
+	if len(started) != 3 || slept != 2 {
+		t.Fatalf("started %d boxes with %d waits", len(started), slept)
+	}
+
+	// The main box (pid 101) closed: only it starts again, as main.
+	procs.pids = []int{102, 103}
+	started, slept = nil, 0
+	var asked []int
+	c.Env = func(_ context.Context, box int) ([]string, error) { asked = append(asked, box); return nil, nil }
+	if err := l.Launch(context.Background(), base, server, p, c, time.Second); err != nil {
+		t.Fatal(err)
+	}
+	if len(started) != 1 || slept != 0 || !strings.Contains(strings.Join(started[0].Args, " "), "-config main") {
+		t.Fatalf("started %+v with %d waits", started, slept)
+	}
+	if !reflect.DeepEqual(asked, []int{0}) {
+		t.Errorf("logged in boxes %v, want [0]", asked)
+	}
+
+	// All running: nothing starts and the registry is left alone.
+	procs.pids = []int{102, 103, 104}
+	started = nil
+	reg.strings = map[string]string{}
+	err := l.Launch(context.Background(), base, server, p, c, time.Second)
+	var all *AllRunningError
+	if !errors.As(err, &all) || err.Error() != "All 3 boxes are running." {
+		t.Fatalf("err = %v, want all running", err)
+	}
+	if len(started) != 0 || len(reg.strings) != 0 {
+		t.Errorf("started %d boxes, wrote %v", len(started), reg.strings)
+	}
+
+	// Can't tell: every box starts, as before.
+	procs.err = ErrRunningUnknown
+	if err := l.Launch(context.Background(), base, server, p, c, time.Second); err != nil || len(started) != 3 {
+		t.Errorf("err %v, started %d boxes", err, len(started))
+	}
+}

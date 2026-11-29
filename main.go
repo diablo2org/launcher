@@ -108,6 +108,9 @@ func main() {
 	root := appDataRoot(dataDir)
 	wineHost := newWineHost(dataDir, root)
 	launcher := launch.New(launch.SystemRegistry{}, launch.StartProcess)
+	// Natively, Play starts only the boxes that aren't running. Under Wine
+	// it can't see them, so it starts them all.
+	launcher.SetProcesses(launch.SystemProcesses{})
 	if wineHost != nil {
 		launcher = launch.NewWithPaths(wineHost.Registry(), wineHost.Start, wine.Paths())
 	}

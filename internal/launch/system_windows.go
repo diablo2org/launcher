@@ -4,7 +4,11 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"strings"
+	"unsafe"
 
+	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
 
@@ -95,6 +99,9 @@ func StartProcess(b Box) error {
 	if err := cmd.Start(); err != nil {
 		return err
 	}
+	if b.Started != nil {
+		b.Started(cmd.Process.Pid)
+	}
 
 	// The launcher's error mode (Go sets SEM_FAILCRITICALERRORS) is
 	// inherited, so a missing DLL ends the game at once with a status code
@@ -105,4 +112,55 @@ func StartProcess(b Box) error {
 		exited <- uint32(cmd.ProcessState.ExitCode())
 	}()
 	return WatchStart(exited, false)
+}
+
+// SystemProcesses sees the processes running on this Windows.
+type SystemProcesses struct{}
+
+// Running returns the ids of the processes whose image is exe, compared
+// without case. A process whose path can't be read, such as one running as
+// administrator, isn't counted.
+func (SystemProcesses) Running(exe string) ([]int, error) {
+	want, err := filepath.Abs(exe)
+	if err != nil {
+		return nil, err
+	}
+	name := filepath.Base(want)
+
+	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer windows.CloseHandle(snap)
+
+	var pids []int
+	e := windows.ProcessEntry32{Size: uint32(unsafe.Sizeof(windows.ProcessEntry32{}))}
+	for err = windows.Process32First(snap, &e); err == nil; err = windows.Process32Next(snap, &e) {
+		if !strings.EqualFold(windows.UTF16ToString(e.ExeFile[:]), name) {
+			continue
+		}
+		if path, ok := imagePath(e.ProcessID); ok && strings.EqualFold(filepath.Clean(path), want) {
+			pids = append(pids, int(e.ProcessID))
+		}
+	}
+	if !errors.Is(err, windows.ERROR_NO_MORE_FILES) {
+		return nil, err
+	}
+	return pids, nil
+}
+
+// imagePath is the full path of a process's exe.
+func imagePath(pid uint32) (string, bool) {
+	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	if err != nil {
+		return "", false
+	}
+	defer windows.CloseHandle(h)
+
+	buf := make([]uint16, windows.MAX_LONG_PATH)
+	size := uint32(len(buf))
+	if err := windows.QueryFullProcessImageName(h, 0, &buf[0], &size); err != nil {
+		return "", false
+	}
+	return windows.UTF16ToString(buf[:size]), true
 }
