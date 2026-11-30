@@ -338,6 +338,12 @@ func run(ctx context.Context, cmd *exec.Cmd) error {
 
 // checkTarget allows a new folder, an empty one, or one an unfinished install
 // left. A folder that holds the game already is an existing install.
+// CanInstallInto reports whether a fresh install may go into dir: it's
+// missing, empty, or holds an unfinished install of ours.
+func CanInstallInto(dir string) bool {
+	return checkTarget(dir) == nil
+}
+
 func checkTarget(dir string) error {
 	info, err := os.Stat(dir)
 	if errors.Is(err, fs.ErrNotExist) {

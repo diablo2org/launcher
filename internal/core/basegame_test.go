@@ -113,10 +113,25 @@ func TestSuggestDir(t *testing.T) {
 	}
 	games := t.TempDir()
 	base := filepath.Join(games, "Diablo II")
-	if got, want := suggestDir(base, "/data/Diablo II"), filepath.Join(games, "Diablo II (Launcher)"); got != want {
-		t.Errorf("base set: %s, want %s", got, want)
+	beside := filepath.Join(games, "Diablo II (Launcher)")
+	// A chosen folder that's missing or empty can take the install (arolds).
+	if got := suggestDir(base, "/data/Diablo II"); got != base {
+		t.Errorf("missing base: %s, want %s", got, base)
 	}
 	os.MkdirAll(base, 0o755)
+	if got := suggestDir(base, "/data/Diablo II"); got != base {
+		t.Errorf("empty base: %s, want %s", got, base)
+	}
+	// One holding a game, or anything else, gets a new folder beside it.
+	os.WriteFile(filepath.Join(base, "d2data.mpq"), nil, 0o644)
+	if got := suggestDir(base, "/data/Diablo II"); got != beside {
+		t.Errorf("base with a game: %s, want %s", got, beside)
+	}
+	os.Remove(filepath.Join(base, "d2data.mpq"))
+	os.WriteFile(filepath.Join(base, "notes.txt"), nil, 0o644)
+	if got := suggestDir(base, "/data/Diablo II"); got != beside {
+		t.Errorf("base with other files: %s, want %s", got, beside)
+	}
 	os.WriteFile(filepath.Join(base, ".launcher-installing"), nil, 0o644)
 	if got := suggestDir(base, "/data/Diablo II"); got != base {
 		t.Errorf("unfinished install: %s, want %s", got, base)

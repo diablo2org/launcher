@@ -75,7 +75,10 @@ func suggestDir(base, fallback string) string {
 		return fallback
 	}
 	base = filepath.Clean(base)
-	if basegame.Unfinished(base) {
+	// The folder the player chose, when an install can go there: arolds
+	// picked an empty C:\Diablo II to install into, and reopening settings
+	// offered C:\Diablo II (Launcher) instead.
+	if basegame.Unfinished(base) || basegame.CanInstallInto(base) {
 		return base
 	}
 	return filepath.Join(filepath.Dir(base), "Diablo II (Launcher)")
