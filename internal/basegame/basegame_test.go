@@ -313,11 +313,17 @@ func TestInstallErrors(t *testing.T) {
 	for mode, want := range map[string]error{"nopatch": ErrPatchSource, "cdn": ErrDownload} {
 		var r recorder
 		in := r.installer(t, mode)
+		waits := 0
+		in.sleep = func(context.Context, time.Duration) error { waits++; return nil }
 		base := filepath.Join(t.TempDir(), "Diablo II")
 
 		_, err := in.Install(context.Background(), options(base), nil)
 		if !errors.Is(err, want) {
 			t.Errorf("%s: %v, want %v", mode, err, want)
+		}
+		// A failed download is tried again before giving up; nothing else is.
+		if wantWaits := map[string]int{"cdn": len(retryWaits)}[mode]; waits != wantWaits {
+			t.Errorf("%s: waited %d times before giving up, want %d", mode, waits, wantWaits)
 		}
 		// The folder is left for a retry to resume.
 		if err := checkTarget(base); err != nil {

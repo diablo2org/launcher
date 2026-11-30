@@ -17,6 +17,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/diablo2org/launcher/internal/cdkey"
 	"github.com/diablo2org/launcher/internal/fsperm"
@@ -161,6 +162,27 @@ type Installer struct {
 	CacheDir string
 	// Log receives legacy-dl's output, keys redacted. Nil is slog.Default.
 	Log *slog.Logger
+
+	// sleep replaces the wait between tries, in tests.
+	sleep func(context.Context, time.Duration) error
+}
+
+// retryWaits is how long a failed download waits before each new try.
+var retryWaits = []time.Duration{5 * time.Second, 20 * time.Second}
+
+// wait waits d, or until ctx ends.
+func (in Installer) wait(ctx context.Context, d time.Duration) error {
+	if in.sleep != nil {
+		return in.sleep(ctx, d)
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
 }
 
 // Errors an install can end with, for the frontend to explain.
@@ -220,30 +242,46 @@ func (in Installer) Install(ctx context.Context, o Options, progress func(Progre
 	}
 
 	dir, game, cache := workDir(o.BaseDir, cacheDir)
-	cmd := exec.Command(in.Exe, args(o, game)...)
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "BLIZZARD_LEGACY_DL_CACHE="+cache)
 
 	log := in.Log
 	if log == nil {
 		log = slog.Default()
 	}
-	out := newOutput(progress, func(line string) {
-		log.Info("legacy-dl", "line", line)
-	}, o.ClassicKey, o.ExpansionKey)
-	cmd.Stdout = out
-	cmd.Stderr = out
 
 	log.Info("installing the base game", "version", o.Version, "dir", o.BaseDir)
-	runErr := run(ctx, cmd)
-	out.Flush()
-	res := Result{Warnings: out.warnings}
+	var res Result
+	// Blizzard's CDN sometimes refuses one fetch (Dargonis: "fetching product
+	// D2XP failed" after Classic had downloaded, fine on the next try), and
+	// the download resumes, so a failed download is tried again before the
+	// player is asked to.
+	for attempt := 0; ; attempt++ {
+		cmd := exec.Command(in.Exe, args(o, game)...)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "BLIZZARD_LEGACY_DL_CACHE="+cache)
+		out := newOutput(progress, func(line string) {
+			log.Info("legacy-dl", "line", line)
+		}, o.ClassicKey, o.ExpansionKey)
+		cmd.Stdout = out
+		cmd.Stderr = out
 
-	if ctx.Err() != nil {
-		return res, ctx.Err()
-	}
-	if runErr != nil {
-		return res, out.err(runErr)
+		runErr := run(ctx, cmd)
+		out.Flush()
+		res = Result{Warnings: out.warnings}
+
+		if ctx.Err() != nil {
+			return res, ctx.Err()
+		}
+		if runErr == nil {
+			break
+		}
+		err := out.err(runErr)
+		if !errors.Is(err, ErrDownload) || attempt >= len(retryWaits) {
+			return res, err
+		}
+		log.Info("the download failed, trying again", "attempt", attempt+2, "err", runErr)
+		if err := in.wait(ctx, retryWaits[attempt]); err != nil {
+			return res, err
+		}
 	}
 
 	report, err := install.Check(o.BaseDir, true)
