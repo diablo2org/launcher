@@ -413,11 +413,14 @@ func TestMissingBoxes(t *testing.T) {
 }
 
 type fakeProcesses struct {
-	pids []int
-	err  error
+	pids       []int
+	unreadable []int
+	err        error
 }
 
-func (f *fakeProcesses) Running(string) ([]int, error) { return f.pids, f.err }
+func (f *fakeProcesses) Running(string) (Running, error) {
+	return Running{Mine: f.pids, Unreadable: f.unreadable}, f.err
+}
 
 func TestLaunchTopsUp(t *testing.T) {
 	base := t.TempDir()
@@ -482,5 +485,43 @@ func TestLaunchTopsUp(t *testing.T) {
 	procs.err = ErrRunningUnknown
 	if err := l.Launch(context.Background(), base, server, p, c, time.Second); err != nil || len(started) != 3 {
 		t.Errorf("err %v, started %d boxes", err, len(started))
+	}
+}
+
+// IIIIIII: Windows wouldn't give the path of the box the launcher had just
+// started, so Play took it for none and started all 4. A box it started
+// counts even unreadable; an unreadable one it didn't start may be another
+// server's and doesn't.
+func TestLaunchCountsUnreadableBoxesItStarted(t *testing.T) {
+	base := t.TempDir()
+	server := filepath.Join(base, "slashdiablo")
+	os.MkdirAll(server, 0o755)
+	os.WriteFile(filepath.Join(server, "Game.exe"), []byte("exe"), 0o644)
+
+	p := profile()
+	p.Launch.MaxInstances = 4
+	procs := &fakeProcesses{}
+	var started int
+	pid := 200
+	l := New(&fakeRegistry{strings: map[string]string{}}, func(b Box) error {
+		started++
+		pid++
+		b.Started(pid)
+		return nil
+	})
+	l.sleep = func(context.Context, time.Duration) error { return nil }
+	l.SetProcesses(procs)
+
+	if err := l.Launch(context.Background(), base, server, p, Choices{Instances: 1}, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	procs.unreadable = []int{201, 999}
+	started = 0
+	if err := l.Launch(context.Background(), base, server, p, Choices{Instances: 4}, 0); err != nil {
+		t.Fatal(err)
+	}
+	if started != 3 {
+		t.Errorf("started %d boxes, want 3", started)
 	}
 }

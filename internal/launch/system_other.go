@@ -21,4 +21,4 @@ func StartProcess(Box) error { return errUnsupported }
 // SystemProcesses can't see the game's processes outside Windows.
 type SystemProcesses struct{}
 
-func (SystemProcesses) Running(string) ([]int, error) { return nil, ErrRunningUnknown }
+func (SystemProcesses) Running(string) (Running, error) { return Running{}, ErrRunningUnknown }

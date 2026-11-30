@@ -187,9 +187,17 @@ var HostPaths = Paths{
 
 // Processes finds the game processes already running.
 type Processes interface {
-	// Running returns the ids of the processes running exe. It returns
+	// Running returns the processes running exe. It returns
 	// ErrRunningUnknown, or any other error, when it can't tell.
-	Running(exe string) ([]int, error)
+	Running(exe string) (Running, error)
+}
+
+// Running is the game processes Play found: those whose path is exe, and
+// those with exe's file name whose path Windows wouldn't give, which may be
+// this server's boxes or another server's.
+type Running struct {
+	Mine       []int
+	Unreadable []int
 }
 
 // ErrRunningUnknown is a Processes that can't see the game's processes, such
@@ -293,7 +301,7 @@ func (l *Launcher) toStart(exe string, n int) ([]int, error) {
 		return all, nil
 	}
 
-	running, err := l.procs.Running(exe)
+	found, err := l.procs.Running(exe)
 	if err != nil {
 		if !errors.Is(err, ErrRunningUnknown) {
 			slog.Warn("can't see the running boxes, starting them all", "err", err)
@@ -302,6 +310,16 @@ func (l *Launcher) toStart(exe string, n int) ([]int, error) {
 	}
 
 	key := exeKey(exe)
+	// A box this launcher started is still one of this server's, even when
+	// Windows won't say where its exe is (IIIIIII's Game.exe under Program
+	// Files). Unreadable ones it didn't start may be another server's, so
+	// they don't count.
+	running := append([]int{}, found.Mine...)
+	for _, pid := range found.Unreadable {
+		if _, ok := l.started[key][pid]; ok {
+			running = append(running, pid)
+		}
+	}
 	live := make(map[int]bool, len(running))
 	for _, pid := range running {
 		live[pid] = true
@@ -316,7 +334,7 @@ func (l *Launcher) toStart(exe string, n int) ([]int, error) {
 	if len(missing) == 0 {
 		return nil, &AllRunningError{Running: len(running), Chosen: n}
 	}
-	slog.Info("play", "exe", exe, "chosen", n, "running", len(running), "known", len(l.started[key]), "starting", len(missing))
+	slog.Info("play", "exe", exe, "chosen", n, "running", len(running), "unreadable", len(found.Unreadable), "known", len(l.started[key]), "starting", len(missing))
 	return missing, nil
 }
 

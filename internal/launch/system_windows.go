@@ -2,6 +2,7 @@ package launch
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -118,56 +119,56 @@ func StartProcess(b Box) error {
 // SystemProcesses sees the processes running on this Windows.
 type SystemProcesses struct{}
 
-// Running returns the ids of the processes whose image is exe, compared
-// without case. A process whose path can't be read, such as one running as
-// administrator, isn't counted.
-func (SystemProcesses) Running(exe string) ([]int, error) {
+// Running returns the processes whose image is exe, compared without case,
+// and apart from them those with its file name whose path can't be read.
+func (SystemProcesses) Running(exe string) (Running, error) {
+	var r Running
 	want, err := filepath.Abs(exe)
 	if err != nil {
-		return nil, err
+		return r, err
 	}
 	name := filepath.Base(want)
 
 	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
-		return nil, err
+		return r, err
 	}
 	defer windows.CloseHandle(snap)
 
-	var pids []int
 	e := windows.ProcessEntry32{Size: uint32(unsafe.Sizeof(windows.ProcessEntry32{}))}
 	for err = windows.Process32First(snap, &e); err == nil; err = windows.Process32Next(snap, &e) {
 		if !strings.EqualFold(windows.UTF16ToString(e.ExeFile[:]), name) {
 			continue
 		}
-		path, ok := imagePath(e.ProcessID)
+		path, perr := imagePath(e.ProcessID)
 		switch {
-		case !ok:
-			slog.Info("a game process whose path can't be read isn't counted", "pid", e.ProcessID, "name", name)
+		case perr != nil:
+			slog.Info("a game process whose path can't be read", "pid", e.ProcessID, "name", name, "err", perr)
+			r.Unreadable = append(r.Unreadable, int(e.ProcessID))
 		case strings.EqualFold(filepath.Clean(path), want):
-			pids = append(pids, int(e.ProcessID))
+			r.Mine = append(r.Mine, int(e.ProcessID))
 		default:
 			slog.Info("a game process from another folder isn't counted", "pid", e.ProcessID, "path", path, "want", want)
 		}
 	}
 	if !errors.Is(err, windows.ERROR_NO_MORE_FILES) {
-		return nil, err
+		return Running{}, err
 	}
-	return pids, nil
+	return r, nil
 }
 
-// imagePath is the full path of a process's exe.
-func imagePath(pid uint32) (string, bool) {
+// imagePath is the full path of a process's exe, or why Windows won't say.
+func imagePath(pid uint32) (string, error) {
 	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
 	if err != nil {
-		return "", false
+		return "", fmt.Errorf("open: %w", err)
 	}
 	defer windows.CloseHandle(h)
 
 	buf := make([]uint16, windows.MAX_LONG_PATH)
 	size := uint32(len(buf))
 	if err := windows.QueryFullProcessImageName(h, 0, &buf[0], &size); err != nil {
-		return "", false
+		return "", fmt.Errorf("image name: %w", err)
 	}
-	return windows.UTF16ToString(buf[:size]), true
+	return windows.UTF16ToString(buf[:size]), nil
 }
