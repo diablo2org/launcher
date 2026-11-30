@@ -21,7 +21,8 @@ jobs:
       # against the eSigner plan, so other builds aren't. The account's
       # secrets only reach the steps that sign, and only when this is true.
       # A fork's tags build unsigned: it has no eSigner account.
-      SIGN: ${{ github.ref_type == 'tag' && github.repository == 'diablo2org/launcher' }}
+      #SIGN: ${{ github.ref_type == 'tag' && github.repository == 'diablo2org/launcher' }}
+      SIGN: false
     steps:
       - uses: actions/checkout@v4
 
