@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/diablo2org/launcher/internal/fsperm"
 	"github.com/diablo2org/launcher/internal/spec"
 )
 
@@ -35,7 +36,7 @@ func PlaceBaseFiles(base, serverDir string, files []spec.BaseFile) error {
 	if len(files) == 0 {
 		return nil
 	}
-	if err := os.MkdirAll(serverDir, 0o755); err != nil {
+	if err := fsperm.EnsureWritable(serverDir); err != nil {
 		return err
 	}
 

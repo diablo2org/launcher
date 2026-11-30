@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/diablo2org/launcher/internal/fsperm"
 	"github.com/diablo2org/launcher/internal/mpq"
 )
 
@@ -103,7 +104,7 @@ var ErrCrossVolume = errors.New("hard links need the server folder on the same d
 // read, so that archive gets a corrected copy instead of a link: see
 // placeFixed.
 func LinkArchives(base, serverDir string, expansion, pre114 bool) error {
-	if err := os.MkdirAll(serverDir, 0o755); err != nil {
+	if err := fsperm.EnsureWritable(serverDir); err != nil {
 		return err
 	}
 
@@ -153,7 +154,7 @@ func LinkArchives(base, serverDir string, expansion, pre114 bool) error {
 // disk space, so the launcher asks the player first, showing CopySize.
 // pre114 is as for LinkArchives.
 func CopyArchives(base, serverDir string, expansion, pre114 bool) error {
-	if err := os.MkdirAll(serverDir, 0o755); err != nil {
+	if err := fsperm.EnsureWritable(serverDir); err != nil {
 		return err
 	}
 

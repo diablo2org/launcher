@@ -21,6 +21,7 @@ import (
 	"github.com/diablo2org/launcher/internal/basegame"
 	"github.com/diablo2org/launcher/internal/core"
 	"github.com/diablo2org/launcher/internal/fetch"
+	"github.com/diablo2org/launcher/internal/fsperm"
 	"github.com/diablo2org/launcher/internal/launch"
 	"github.com/diablo2org/launcher/internal/logs"
 	"github.com/diablo2org/launcher/internal/store"
@@ -67,6 +68,13 @@ func init() {
 }
 
 func main() {
+	// The elevated step behind a UAC prompt for an install folder the player
+	// can't create (see fsperm): it does only that and exits, before anything
+	// else starts.
+	if len(os.Args) > 1 && os.Args[1] == fsperm.Flag {
+		os.Exit(fsperm.RunElevated(os.Args[2:]))
+	}
+
 	dataDir := os.Getenv(envData)
 	if dataDir == "" {
 		dir, err := store.DefaultDir()

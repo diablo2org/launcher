@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/diablo2org/launcher/internal/fetch"
+	"github.com/diablo2org/launcher/internal/fsperm"
 	"github.com/diablo2org/launcher/internal/install"
 	"github.com/diablo2org/launcher/internal/launch"
 	"github.com/diablo2org/launcher/internal/paths"
@@ -808,7 +809,7 @@ func (m *Manager) ServerFolder(id string) (string, error) {
 		return "", err
 	}
 
-	return dir, os.MkdirAll(dir, 0o755)
+	return dir, fsperm.EnsureWritable(dir)
 }
 
 // hashCache loads the server's file hash cache.
@@ -1066,7 +1067,7 @@ func (m *Manager) Update(ctx context.Context, id string, allowCopy bool, progres
 				return err
 			}
 		}
-	} else if err := os.MkdirAll(dir, 0o755); err != nil {
+	} else if err := fsperm.EnsureWritable(dir); err != nil {
 		return err
 	}
 	if err := install.PlaceBaseFiles(base, dir, p.Game.BaseFiles); err != nil {

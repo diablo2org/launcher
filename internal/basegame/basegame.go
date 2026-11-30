@@ -19,6 +19,7 @@ import (
 	"strings"
 
 	"github.com/diablo2org/launcher/internal/cdkey"
+	"github.com/diablo2org/launcher/internal/fsperm"
 	"github.com/diablo2org/launcher/internal/install"
 )
 
@@ -207,7 +208,7 @@ func (in Installer) Install(ctx context.Context, o Options, progress func(Progre
 		return Result{}, errors.New("no cache folder for the download")
 	}
 
-	if err := os.MkdirAll(o.BaseDir, 0o755); err != nil {
+	if err := fsperm.EnsureWritable(o.BaseDir); err != nil {
 		return Result{}, err
 	}
 	if err := os.WriteFile(filepath.Join(o.BaseDir, marker), nil, 0o644); err != nil {
