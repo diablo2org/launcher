@@ -2,6 +2,7 @@ package launch
 
 import (
 	"errors"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -139,8 +140,14 @@ func (SystemProcesses) Running(exe string) ([]int, error) {
 		if !strings.EqualFold(windows.UTF16ToString(e.ExeFile[:]), name) {
 			continue
 		}
-		if path, ok := imagePath(e.ProcessID); ok && strings.EqualFold(filepath.Clean(path), want) {
+		path, ok := imagePath(e.ProcessID)
+		switch {
+		case !ok:
+			slog.Info("a game process whose path can't be read isn't counted", "pid", e.ProcessID, "name", name)
+		case strings.EqualFold(filepath.Clean(path), want):
 			pids = append(pids, int(e.ProcessID))
+		default:
+			slog.Info("a game process from another folder isn't counted", "pid", e.ProcessID, "path", path, "want", want)
 		}
 	}
 	if !errors.Is(err, windows.ERROR_NO_MORE_FILES) {

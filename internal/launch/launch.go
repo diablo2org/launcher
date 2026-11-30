@@ -316,9 +316,7 @@ func (l *Launcher) toStart(exe string, n int) ([]int, error) {
 	if len(missing) == 0 {
 		return nil, &AllRunningError{Running: len(running), Chosen: n}
 	}
-	if len(running) > 0 {
-		slog.Info("boxes already running", "running", len(running), "starting", len(missing))
-	}
+	slog.Info("play", "exe", exe, "chosen", n, "running", len(running), "known", len(l.started[key]), "starting", len(missing))
 	return missing, nil
 }
 
