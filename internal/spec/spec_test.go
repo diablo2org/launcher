@@ -381,3 +381,91 @@ func TestManifestMustNotShipBaseFiles(t *testing.T) {
 		t.Errorf("a disjoint manifest: %v", err)
 	}
 }
+
+func TestRecommended(t *testing.T) {
+	parse := func(r map[string]interface{}) (*Profile, error) {
+		return ParseProfile(edit(t, func(d map[string]interface{}) {
+			d["settings"] = append(d["settings"].([]interface{}),
+				map[string]interface{}{"id": "scale", "label": "Scale", "type": "int", "min": 1, "max": 4,
+					"target": map[string]interface{}{"file": "a.ini", "format": "ini", "section": "S", "key": "scale"}},
+				map[string]interface{}{"id": "filter", "label": "Filter", "type": "choice",
+					"options": []interface{}{map[string]interface{}{"value": "a", "label": "A"}},
+					"target":  map[string]interface{}{"file": "a.ini", "format": "ini", "section": "S", "key": "filter"}},
+				map[string]interface{}{"id": "title", "label": "Title", "type": "string", "maxLength": 4,
+					"target": map[string]interface{}{"file": "a.ini", "format": "ini", "section": "S", "key": "title"}},
+			)
+			d["recommended"] = r
+		}))
+	}
+	components := func(id, version string) map[string]interface{} {
+		return map[string]interface{}{"components": map[string]interface{}{id: version}}
+	}
+	setting := func(id string, v interface{}) map[string]interface{} {
+		return map[string]interface{}{"settings": map[string]interface{}{id: v}}
+	}
+
+	p, err := parse(map[string]interface{}{
+		"components": map[string]interface{}{"maphack": "1.9.9", "hd": "3.0", "d2gl": ""},
+		"settings":   map[string]interface{}{"windowed": false, "reveal-map": true, "scale": 2, "filter": "a", "title": "abcd"},
+		"instances":  1,
+		"dep":        true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := p.Recommended; r == nil || r.Components["hd"] != "3.0" || r.Settings["reveal-map"] != true || r.Instances != 1 || !r.DEP {
+		t.Errorf("recommended = %+v", r)
+	}
+	if exampleProfile(t).Recommended != nil {
+		t.Error("a profile without the field has a recommendation")
+	}
+
+	for name, tt := range map[string]struct {
+		r    map[string]interface{}
+		want string
+	}{
+		"empty":               {map[string]interface{}{}, ""},
+		"empty components":    {map[string]interface{}{"components": map[string]interface{}{}}, ""},
+		"empty settings":      {map[string]interface{}{"settings": map[string]interface{}{}}, ""},
+		"unknown part":        {map[string]interface{}{"channel": "live"}, ""},
+		"dep false":           {map[string]interface{}{"dep": false}, ""},
+		"unknown component":   {components("nope", "1"), "unknown component"},
+		"bad component id":    {components("No Such", "1"), ""},
+		"unknown version":     {components("maphack", "9.9.9"), "no version"},
+		"custom":              {components("maphack", "custom"), "no version"},
+		"unknown setting":     {setting("nope", true), "unknown setting"},
+		"bool as text":        {setting("windowed", "yes"), "true or false"},
+		"int as bool":         {setting("scale", true), "whole number"},
+		"int with a fraction": {setting("scale", 1.5), ""},
+		"int out of range":    {setting("scale", 5), "outside min/max"},
+		"unknown option":      {setting("filter", "b"), "not one of the options"},
+		"text too long":       {setting("title", "abcde"), "longer than 4"},
+		"text with a comment": {setting("title", "a;b"), "comment marker"},
+		"null":                {setting("windowed", nil), ""},
+		"no boxes":            {map[string]interface{}{"instances": 0}, ""},
+		"too many boxes":      {map[string]interface{}{"instances": 16}, "launch.maxInstances"},
+		"conflict": {map[string]interface{}{
+			"components": map[string]interface{}{"hd": "3.0", "d2gl": "1.3.3"}}, "conflicts with"},
+		"setting of a component recommended off": {map[string]interface{}{
+			"components": map[string]interface{}{"maphack": ""},
+			"settings":   map[string]interface{}{"reveal-map": true}}, "recommended off"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := parse(tt.r)
+			if err == nil {
+				t.Fatal("expected an error")
+			}
+			if !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("error %q does not mention %q", err, tt.want)
+			}
+		})
+	}
+
+	if _, err := ParseProfile(edit(t, func(d map[string]interface{}) {
+		c := d["components"].([]interface{})[0].(map[string]interface{})
+		c["required"] = true
+		d["recommended"] = components("maphack", "")
+	})); err == nil || !strings.Contains(err.Error(), "can't be off") {
+		t.Errorf("a required component recommended off: %v", err)
+	}
+}

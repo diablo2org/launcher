@@ -203,6 +203,7 @@ manifests must not ship a file it lists.
 
   "components": [ ... ],   // section 5
   "settings":   [ ... ],   // section 6
+  "recommended": { ... },  // section 6.1
   "launch":     { ... },   // section 7
   "news":   "https://slashdiablo.net/feed.json",
   "ladder": "https://slashdiablo.net/ladder.json"
@@ -274,6 +275,8 @@ manifests must not ship a file it lists.
   3.2.
 - **`ladder`**: a ladder document. See 3.3.
 - **`signing`**: keys the server signs its manifests with. See 4.2.
+- **`recommended`**: what the server recommends, applied by one button. See
+  6.1.
 
 ### 3.2 News
 
@@ -588,6 +591,49 @@ page for that server. They write to files inside the server folder only.
   itself, so changes made in game or by hand show up in the launcher. Only
   flag settings are stored by the launcher.
 
+### 6.1 Recommended settings
+
+A server MAY say how it recommends being set up:
+
+```jsonc
+"recommended": {
+  "components": { "maphack": "1.9.9", "hd": "3.0", "d2gl": "" },
+  "settings":   { "windowed": false, "reveal-map": true },
+  "instances": 1,
+  "dep": true
+}
+```
+
+The launcher then shows "Recommended settings" at the top of the Game tab,
+with what it sets and one button that applies it. Nothing is applied until
+the player presses it. Without the field there is no button.
+
+- Every part is optional, but there must be at least one.
+- **`components`**: a component id and one of its versions, or `""` for off.
+  A required component can't be off, and components that conflict can't both
+  be on.
+- **`settings`**: a setting id and a value the setting allows. A setting of a
+  component that is recommended off is refused.
+- **`instances`**: boxes to start, from 1 to `launch.maxInstances`.
+- **`dep`**: `true` turns Data Execution Prevention off for `launch.exe`, for
+  the player's Windows account. Skipped on macOS and Linux. There is no undo,
+  so `false` isn't allowed.
+
+Only what is named changes. A component the player has on Custom is left
+alone, and so are the settings of one that is off. A component that isn't
+named is turned off only when it conflicts with one that is turned on.
+
+Component changes are installed on the next update, as when the player makes
+them. A file setting whose file or component isn't installed yet is
+remembered, and written after the server's next update, or when the player
+next presses Play once the file is there. It is forgotten if the player
+changes that setting in the launcher, or turns its component off, before
+then.
+
+A launcher older than this field refuses the profile, as the schema allows no
+fields it doesn't know, and shows the server with that error. `minLauncher`
+doesn't change that, so add it only once players have had time to update.
+
 ## 7. Launch
 
 ```jsonc
@@ -807,7 +853,8 @@ launcher keeps:
   `~/Library/Application Support/diablo2org` on macOS and
   `$XDG_DATA_HOME/diablo2org` on Linux.
 - Per server it stores: the chosen channel, component versions, flag
-  settings, instance count and d2gl box profiles.
+  settings, instance count, d2gl box profiles and recommended settings still
+  to be written (6.1).
 - It stores nothing inside the base install, and nothing inside the server
   folder except what manifests and file settings write there.
 

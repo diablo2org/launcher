@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ServerService, SupportService } from "../../bindings/github.com/diablo2org/launcher/internal/app";
   import type { SendResult } from "../../bindings/github.com/diablo2org/launcher/internal/app";
-  import type { SettingValue } from "../../bindings/github.com/diablo2org/launcher/internal/core";
+  import type { Recommended, SettingValue } from "../../bindings/github.com/diablo2org/launcher/internal/core";
   import type { Item } from "../../bindings/github.com/diablo2org/launcher/internal/report";
   import { bytes, errorText } from "./format";
   import Icon from "./Icon.svelte";
@@ -146,6 +146,81 @@
   }
 
   const maxBoxes = $derived(Math.max(1, profile?.launch?.maxInstances ?? 1));
+
+  // How the server's recommended settings stand, for the server they're for,
+  // and the ones that have just been applied.
+  let recommendedState = $state<{ id: string; r: Recommended } | null>(null);
+  let recommendedDone = $state<{ id: string; turnedOff: string[] } | null>(null);
+  let applying = $state(false);
+  const recommended = $derived(recommendedState?.id === info?.id ? (recommendedState?.r ?? null) : null);
+
+  $effect(() => {
+    const id = info?.id;
+    // Asked again whenever anything it depends on is refreshed.
+    void [data?.choices, data?.settings, dep];
+    if (!id || !profile?.recommended) return;
+    let stale = false;
+    ServerService.Recommended(id)
+      .then((r) => {
+        if (!stale) recommendedState = { id, r };
+      })
+      .catch(() => {});
+    return () => {
+      stale = true;
+    };
+  });
+
+  // What pressing the button sets, in the profile's order.
+  const recommendedSummary = $derived.by(() => {
+    const r = profile?.recommended;
+    if (!r) return "";
+    const out: string[] = [];
+    for (const c of profile?.components ?? []) {
+      const v = r.components?.[c.id];
+      if (v !== undefined) out.push(`${c.name} ${v || "off"}`);
+    }
+    if (r.instances) out.push(`${r.instances} ${r.instances === 1 ? "box" : "boxes"}`);
+    if (r.dep && dep?.supported) out.push("DEP off");
+    for (const s of profile?.settings ?? []) {
+      const v = r.settings?.[s.id];
+      if (v === undefined) continue;
+      if (s.type === "bool") out.push(`${s.label} ${v ? "on" : "off"}`);
+      else out.push(`${s.label} ${(s.options ?? []).find((o) => o.value === v)?.label ?? v}`);
+    }
+    return out.join(", ") + ".";
+  });
+
+  const recommendedNotes = $derived.by(() => {
+    const out: string[] = [];
+    // Gone again once something is changed away from it.
+    const done = recommended?.inUse && recommendedDone?.id === info?.id ? recommendedDone : null;
+    const ready = data?.status?.upToDate;
+    if (done) out.push(`Done.${ready ? "" : " Component changes are installed on the next update."}`);
+    if (done?.turnedOff.length) out.push(`Turned off, as it can't be used with these: ${done.turnedOff.join(", ")}.`);
+    const due = recommended?.due ?? [];
+    if (due.length) out.push(`${ready ? "Set when you next press Play" : "Set by the next update"}: ${due.join(", ")}.`);
+    const left = recommended?.leftAlone ?? [];
+    if (left.length) out.push(`Left alone: ${left.join(", ")}.`);
+    return out;
+  });
+
+  async function applyRecommended() {
+    const id = info!.id;
+    applying = true;
+    recommendedDone = null;
+    try {
+      await run(async () => {
+        const r = await ServerService.ApplyRecommended(id);
+        recommendedDone = { id, turnedOff: r.turnedOff ?? [] };
+      });
+      const d = await ServerService.DEP(id);
+      if (info?.id === id) dep = d;
+    } catch {
+      // The DEP row keeps what it showed.
+    } finally {
+      applying = false;
+    }
+  }
   // The settings tab of the d2gl component, if the profile gives it one: the
   // D2GL profile and resolution choices go there, beside d2gl's own settings.
   const d2glGroup = $derived.by(() => {
@@ -433,6 +508,24 @@
 
         <p class="py-4 text-[11px] text-muted">Launcher {app.version}</p>
       {:else if tab === "Game" && profile && data?.choices}
+        {#if profile.recommended}
+          <div class="border-b border-line py-4">
+            <div class="flex items-center gap-4">
+              {@render row("Recommended settings", recommendedSummary, false)}
+              <button
+                class="title shrink-0 rounded-[3px] border border-edge px-4 py-2 text-[12px] hover:border-muted disabled:opacity-45 disabled:hover:border-edge"
+                disabled={!recommended || recommended.inUse || applying || data.busy !== ""}
+                onclick={applyRecommended}
+              >
+                {applying ? "Applying…" : recommended?.inUse ? "In use" : "Use recommended"}
+              </button>
+            </div>
+            {#each recommendedNotes as note (note)}
+              <p class="mt-2 text-[11px] text-muted" role="status">{note}</p>
+            {/each}
+          </div>
+        {/if}
+
         {#each profile.components ?? [] as c (c.id)}
           {@const custom = (data.choices.components ?? {})[c.id] === "custom"}
           <div class="border-b border-line py-4">

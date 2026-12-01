@@ -106,6 +106,7 @@ func (m *Manager) SetComponent(ctx context.Context, id, comp, version string) er
 	srv.Components[comp] = version
 
 	turnOffConflicts(p, srv.Components, comp, version)
+	m.dropDue(p, srv)
 
 	return m.save()
 }
@@ -113,10 +114,7 @@ func (m *Manager) SetComponent(ctx context.Context, id, comp, version string) er
 // instances is how many boxes to start: the player's choice, or the profile's
 // limit when it's now lower than what they chose.
 func instances(p *spec.Profile, srv *store.Server) int {
-	max := p.Launch.MaxInstances
-	if max < 1 {
-		max = 1
-	}
+	max := p.Launch.InstanceLimit()
 	if srv.Instances > max {
 		return max
 	}
@@ -130,10 +128,7 @@ func (m *Manager) SetInstances(ctx context.Context, id string, n int, splitD2GL 
 		return err
 	}
 
-	max := p.Launch.MaxInstances
-	if max < 1 {
-		max = 1
-	}
+	max := p.Launch.InstanceLimit()
 	if n < 1 || n > max {
 		return fmt.Errorf("%s allows 1 to %d boxes", p.Name, max)
 	}
@@ -230,24 +225,25 @@ func (m *Manager) SetSetting(ctx context.Context, id, settingID string, value in
 		return err
 	}
 
-	var s *spec.Setting
-	for i := range p.Settings {
-		if p.Settings[i].ID == settingID {
-			s = &p.Settings[i]
-		}
-	}
+	s := setting(p, settingID)
 	if s == nil {
 		return fmt.Errorf("unknown setting %q", settingID)
 	}
 
 	if s.Target.Flag == "" {
-		dir := install.ServerDir(m.Base(), id)
-		if d2glSetting(p, *s) && s.Target.Format == "ini" {
-			if err := ensureD2GLINI(dir, s.Target.File); err != nil {
-				return err
-			}
+		m.mu.Lock()
+		defer m.mu.Unlock()
+
+		if err := writeFileSetting(p, install.ServerDir(m.state.BasePath, id), *s, value); err != nil {
+			return err
 		}
-		return settings.Write(dir, *s, value)
+		// A choice made now wins over a recommended one still due.
+		srv := m.state.Server(id)
+		if _, due := srv.Due[s.ID]; !due {
+			return nil
+		}
+		delete(srv.Due, s.ID)
+		return m.save()
 	}
 
 	on, ok := value.(bool)
@@ -276,6 +272,26 @@ func (m *Manager) SetSetting(ctx context.Context, id, settingID string, value in
 	srv.Flags = flags
 
 	return m.save()
+}
+
+// writeFileSetting writes a file setting, creating d2gl's file if it's one of
+// its settings.
+func writeFileSetting(p *spec.Profile, dir string, s spec.Setting, value interface{}) error {
+	if d2glSetting(p, s) && s.Target.Format == "ini" {
+		if err := ensureD2GLINI(dir, s.Target.File); err != nil {
+			return err
+		}
+	}
+	return settings.Write(dir, s, value)
+}
+
+func setting(p *spec.Profile, id string) *spec.Setting {
+	for i := range p.Settings {
+		if p.Settings[i].ID == id {
+			return &p.Settings[i]
+		}
+	}
+	return nil
 }
 
 func component(p *spec.Profile, id string) *spec.Component {

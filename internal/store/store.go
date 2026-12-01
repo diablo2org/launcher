@@ -57,6 +57,10 @@ type Server struct {
 	// Applied maps each installed component to the version installed, so a
 	// switch knows what to remove.
 	Applied map[string]string `json:"applied"`
+
+	// Due are recommended file settings the player asked for that still wait
+	// for their file or component to be installed, by setting id.
+	Due map[string]interface{} `json:"due,omitempty"`
 }
 
 // Store reads and writes State in a folder.

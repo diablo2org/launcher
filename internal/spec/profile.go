@@ -24,12 +24,14 @@ type Profile struct {
 	Channels    []Channel   `json:"channels"`
 	Components  []Component `json:"components,omitempty"`
 	Settings    []Setting   `json:"settings,omitempty"`
-	Launch      Launch      `json:"launch,omitempty"`
-	Auth        *Auth       `json:"auth,omitempty"`
-	Report      Report      `json:"report,omitempty"`
-	News        string      `json:"news,omitempty"`
-	Ladder      string      `json:"ladder,omitempty"`
-	Signing     *Signing    `json:"signing,omitempty"`
+	// Recommended is what the server recommends, applied by one button.
+	Recommended *Recommended `json:"recommended,omitempty"`
+	Launch      Launch       `json:"launch,omitempty"`
+	Auth        *Auth        `json:"auth,omitempty"`
+	Report      Report       `json:"report,omitempty"`
+	News        string       `json:"news,omitempty"`
+	Ladder      string       `json:"ladder,omitempty"`
+	Signing     *Signing     `json:"signing,omitempty"`
 }
 
 // Links are opened in the player's browser, as buttons on the server's launch
@@ -174,6 +176,19 @@ type SettingTarget struct {
 	Flag    string `json:"flag,omitempty"`
 }
 
+// Recommended is the setup a server recommends to its players. Only what it
+// names is changed. See docs/SPEC.md section 6.1.
+type Recommended struct {
+	// Components maps component ids to a version; "" is off.
+	Components map[string]string `json:"components,omitempty"`
+	// Settings maps setting ids to a value of the setting's type.
+	Settings map[string]interface{} `json:"settings,omitempty"`
+	// Instances is how many boxes to start; 0 recommends nothing.
+	Instances int `json:"instances,omitempty"`
+	// DEP turns DEP off for the server's exe, on Windows.
+	DEP bool `json:"dep,omitempty"`
+}
+
 // Launch controls how the game is started.
 type Launch struct {
 	Exe          string   `json:"exe,omitempty"`
@@ -183,6 +198,15 @@ type Launch struct {
 	// SetGateways is false for a server whose own game code sets the
 	// gateway, so the launcher leaves the Battle.net registry values alone.
 	SetGateways *bool `json:"setGateways,omitempty"`
+}
+
+// InstanceLimit is the most boxes a player may start. It defaults to 1.
+func (l Launch) InstanceLimit() int {
+	if l.MaxInstances < 1 {
+		return 1
+	}
+
+	return l.MaxInstances
 }
 
 // SetsGateways reports whether the launcher writes the gateway registry
@@ -415,11 +439,90 @@ func (p *Profile) check() error {
 		}
 	}
 
+	p.checkRecommended(&problems)
+
 	if _, err := p.ManifestKeys(); err != nil {
 		problems.add("signing: %v", err)
 	}
 
 	return problems.err()
+}
+
+// checkRecommended makes sure everything recommended can be applied, so
+// nothing has to be refused when a player asks for it.
+func (p *Profile) checkRecommended(problems *Problems) {
+	r := p.Recommended
+	if r == nil {
+		return
+	}
+
+	known := map[string]bool{}
+	for _, c := range p.Components {
+		v, named := r.Components[c.ID]
+		known[c.ID] = named
+		if !named {
+			continue
+		}
+
+		if v == "" {
+			if c.Required {
+				problems.add("recommended.components: %q is required, so it can't be off", c.ID)
+			}
+			continue
+		}
+
+		found := false
+		for _, cv := range c.Versions {
+			found = found || cv.ID == v
+		}
+		if !found {
+			problems.add("recommended.components: %q has no version %q", c.ID, v)
+		}
+
+		for _, other := range c.Conflicts {
+			if other != c.ID && r.Components[other] != "" {
+				problems.add("recommended.components: %q conflicts with %q", c.ID, other)
+			}
+		}
+	}
+	for id := range r.Components {
+		if !known[id] {
+			problems.add("recommended.components: unknown component %q", id)
+		}
+	}
+
+	known = map[string]bool{}
+	for _, s := range p.Settings {
+		value, named := r.Settings[s.ID]
+		known[s.ID] = named
+		if !named {
+			continue
+		}
+
+		if msg := s.checkValue("value", value); msg != "" {
+			problems.add("recommended.settings: %q: %s", s.ID, msg)
+		}
+		if text, ok := value.(string); ok && s.Type == "string" {
+			if s.MaxLength > 0 && len(text) > s.MaxLength {
+				problems.add("recommended.settings: %q: value is longer than %d characters", s.ID, s.MaxLength)
+			}
+			if strings.ContainsAny(text, "\r\n;") || strings.Contains(text, "//") {
+				problems.add("recommended.settings: %q: value contains a line break or comment marker", s.ID)
+			}
+		}
+		if v, set := r.Components[s.Component]; set && v == "" {
+			problems.add("recommended.settings: %q belongs to %q, which is recommended off", s.ID, s.Component)
+		}
+	}
+	for id := range r.Settings {
+		if !known[id] {
+			problems.add("recommended.settings: unknown setting %q", id)
+		}
+	}
+
+	if max := p.Launch.InstanceLimit(); r.Instances > max {
+		problems.add("recommended.instances: %d is more than launch.maxInstances (%d)", r.Instances, max)
+	}
 }
 
 // checkDefault makes sure a default matches the setting's type.
@@ -428,34 +531,40 @@ func (s Setting) checkDefault() string {
 		return ""
 	}
 
+	return s.checkValue("default", s.Default)
+}
+
+// checkValue makes sure a value from the profile matches the setting's type;
+// what names the value in the message.
+func (s Setting) checkValue(what string, value interface{}) string {
 	switch s.Type {
 	case "bool":
-		if _, ok := s.Default.(bool); !ok {
-			return "default must be true or false"
+		if _, ok := value.(bool); !ok {
+			return what + " must be true or false"
 		}
 	case "int":
-		n, ok := s.Default.(float64)
+		n, ok := value.(float64)
 		if !ok || n != float64(int(n)) {
-			return "default must be a whole number"
+			return what + " must be a whole number"
 		}
 		if (s.Min != nil && int(n) < *s.Min) || (s.Max != nil && int(n) > *s.Max) {
-			return "default is outside min/max"
+			return what + " is outside min/max"
 		}
 	case "string":
-		if _, ok := s.Default.(string); !ok {
-			return "default must be a string"
+		if _, ok := value.(string); !ok {
+			return what + " must be a string"
 		}
 	case "choice":
-		v, ok := s.Default.(string)
+		v, ok := value.(string)
 		if !ok {
-			return "default must be one of the option values"
+			return what + " must be one of the option values"
 		}
 		for _, o := range s.Options {
 			if o.Value == v {
 				return ""
 			}
 		}
-		return fmt.Sprintf("default %q is not one of the options", v)
+		return fmt.Sprintf("%s %q is not one of the options", what, v)
 	}
 
 	return ""

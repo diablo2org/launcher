@@ -315,6 +315,50 @@
         "$ref": "#/$defs/setting"
       }
     },
+    "recommended": {
+      "type": "object",
+      "description": "What the server recommends, applied by one button in Settings (docs/SPEC.md section 6.1).",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "components": {
+          "description": "Component id to version; \"\" is off.",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "#/$defs/id"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 24
+          }
+        },
+        "settings": {
+          "description": "Setting id to value, of the setting's own type.",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "#/$defs/id"
+          },
+          "additionalProperties": {
+            "type": [
+              "boolean",
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "instances": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "dep": {
+          "description": "Turn DEP off for the server's exe. There is no undo, so only true is allowed.",
+          "const": true
+        }
+      }
+    },
     "launch": {
       "type": "object",
       "additionalProperties": false,

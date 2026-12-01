@@ -271,6 +271,18 @@ func (s *ServerService) OpenServerFolder(id string) error {
 	return s.host.OpenFolder(dir)
 }
 
+// Recommended reports how a server's recommended settings stand.
+func (s *ServerService) Recommended(ctx context.Context, id string) (core.Recommended, error) {
+	return s.m.Recommended(ctx, id)
+}
+
+// ApplyRecommended sets a server up as it recommends.
+func (s *ServerService) ApplyRecommended(ctx context.Context, id string) (core.Recommended, error) {
+	slog.Info("apply recommended settings", "server", id)
+	r, err := s.m.ApplyRecommended(ctx, id)
+	return r, logged("apply recommended settings", id, err)
+}
+
 // DEP reports the DEP fix for a server's game (Windows only).
 func (s *ServerService) DEP(ctx context.Context, id string) (core.DEP, error) {
 	return s.m.DEP(ctx, id)

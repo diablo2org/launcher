@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -1098,6 +1099,7 @@ func (m *Manager) Update(ctx context.Context, id string, allowCopy bool, progres
 			srv.Applied[l.component] = l.version
 		}
 	}
+	m.applyDue(p, id, dir)
 
 	return m.save()
 }
@@ -1119,6 +1121,13 @@ func (m *Manager) Play(ctx context.Context, id string) error {
 
 	m.mu.Lock()
 	srv := m.state.Server(id)
+	// Anything recommended that the last update couldn't set, such as in a
+	// file the game writes itself on its first start.
+	if m.applyDue(p, id, install.ServerDir(base, id)) {
+		if err := m.save(); err != nil {
+			slog.Warn("play", "server", id, "err", err)
+		}
+	}
 	c := launch.Choices{
 		// Custom components still count: their flags and d2gl profiles apply.
 		Components: enabled(p, srv, m.preferD2GL),
