@@ -1123,7 +1123,7 @@ func (m *Manager) Play(ctx context.Context, id string) error {
 		// Custom components still count: their flags and d2gl profiles apply.
 		Components: enabled(p, srv, m.preferD2GL),
 		Flags:      append([]string{}, srv.Flags...),
-		Instances:  srv.Instances,
+		Instances:  instances(p, srv),
 		SplitD2GL:  srv.SplitD2GL,
 	}
 	delay := time.Duration(m.state.LaunchDelayMs) * time.Millisecond

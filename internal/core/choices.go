@@ -10,6 +10,7 @@ import (
 	"github.com/diablo2org/launcher/internal/launch"
 	"github.com/diablo2org/launcher/internal/settings"
 	"github.com/diablo2org/launcher/internal/spec"
+	"github.com/diablo2org/launcher/internal/store"
 )
 
 // CustomVersion is the component "version" for the player's own files: a
@@ -49,7 +50,7 @@ func (m *Manager) Choices(ctx context.Context, id string) (Choices, error) {
 	return Choices{
 		Channel:    channel,
 		Components: enabled(p, srv, m.preferD2GL),
-		Instances:  srv.Instances,
+		Instances:  instances(p, srv),
 		SplitD2GL:  srv.SplitD2GL,
 
 		D2GLMainResolution:   srv.D2GLMainResolution,
@@ -107,6 +108,19 @@ func (m *Manager) SetComponent(ctx context.Context, id, comp, version string) er
 	turnOffConflicts(p, srv.Components, comp, version)
 
 	return m.save()
+}
+
+// instances is how many boxes to start: the player's choice, or the profile's
+// limit when it's now lower than what they chose.
+func instances(p *spec.Profile, srv *store.Server) int {
+	max := p.Launch.MaxInstances
+	if max < 1 {
+		max = 1
+	}
+	if srv.Instances > max {
+		return max
+	}
+	return srv.Instances
 }
 
 // SetInstances sets how many boxes to start.

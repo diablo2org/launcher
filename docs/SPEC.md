@@ -595,7 +595,7 @@ page for that server. They write to files inside the server folder only.
   "exe": "Game.exe",
   "defaultFlags": ["-skiptobnet"],
   "allowedFlags": ["-w", "-3dfx", "-skip", "-skiptobnet", "-ns", "-nofixaspect", "-direct", "-txt"],
-  "maxInstances": 8
+  "maxInstances": 4
 }
 ```
 

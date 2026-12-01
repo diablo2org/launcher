@@ -192,7 +192,7 @@
       "-direct",
       "-txt"
     ],
-    "maxInstances": 8
+    "maxInstances": 4
   },
   "news": "https://slashdiablo.net/files/feed.json",
   "ladder": "https://ladder.slashdiablo.net"

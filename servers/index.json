@@ -128,7 +128,7 @@
       "id": "slashdiablo",
       "name": "SlashDiablo",
       "summary": "Classic 1.13c ladder, running since 2012.",
-      "version": 4,
+      "version": 5,
       "minLauncher": "0.1.0",
       "links": {
         "website": "https://slashdiablo.net",
@@ -310,7 +310,7 @@
           "-direct",
           "-txt"
         ],
-        "maxInstances": 8
+        "maxInstances": 4
       },
       "news": "https://slashdiablo.net/files/feed.json",
       "ladder": "https://ladder.slashdiablo.net"

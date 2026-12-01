@@ -299,6 +299,11 @@ func TestEndToEnd(t *testing.T) {
 	// Play passes the flag setting and starts the requested boxes.
 	h.m.SetSetting(ctx, "slash", "windowed", true)
 	h.m.SetInstances(ctx, "slash", 2, false)
+	// A count chosen under a higher limit, since lowered, plays at the limit.
+	h.m.state.Server("slash").Instances = 5
+	if c, err := h.m.Choices(ctx, "slash"); err != nil || c.Instances != 2 {
+		t.Errorf("choices: %d boxes, %v; want 2", c.Instances, err)
+	}
 	if err := h.m.Play(ctx, "slash"); err != nil {
 		t.Fatal(err)
 	}
