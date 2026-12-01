@@ -174,7 +174,37 @@ Section
     !endif
 SectionEnd
 
-Section "uninstall" 
+# The installer is per-user, but the launcher can still sit in a folder only an
+# administrator may change (put there by an installer run as administrator).
+# Uninstalling it without admin used to say "Completed" and leave every file,
+# so check first: offer to start again as administrator, or stop before
+# anything is removed.
+Function un.onInit
+    # Nothing to check when the folder is already gone.
+    IfFileExists "$INSTDIR\*.*" 0 done
+    ClearErrors
+    FileOpen $0 "$INSTDIR\uninstall-write-test.tmp" w
+    IfErrors 0 writable
+    UserInfo::GetAccountType
+    Pop $1
+    StrCmp $1 "Admin" cannotwrite
+    MessageBox MB_YESNO|MB_ICONEXCLAMATION "${INFO_PRODUCTNAME} is installed in a folder that needs administrator rights to change:$\r$\n$\r$\n$INSTDIR$\r$\n$\r$\nUninstall as administrator?" /SD IDNO IDNO stopped
+    ClearErrors
+    ExecShell "runas" "$INSTDIR\uninstall.exe"
+    IfErrors 0 +2
+    MessageBox MB_OK|MB_ICONEXCLAMATION "The uninstaller couldn't start as administrator, so nothing was removed." /SD IDOK
+    Quit
+    cannotwrite:
+    MessageBox MB_OK|MB_ICONSTOP "${INFO_PRODUCTNAME}'s folder can't be changed, so nothing was removed:$\r$\n$\r$\n$INSTDIR$\r$\n$\r$\nClose ${INFO_PRODUCTNAME} and the game if they're running, then try again." /SD IDOK
+    stopped:
+    Quit
+    writable:
+    FileClose $0
+    Delete "$INSTDIR\uninstall-write-test.tmp"
+    done:
+FunctionEnd
+
+Section "uninstall"
     !insertmacro wails.setShellContext
 
     RMDir /r "$AppData\${PRODUCT_EXECUTABLE}" # Remove the WebView2 DataPath
@@ -188,4 +218,11 @@ Section "uninstall"
     !insertmacro wails.unassociateCustomProtocols
 
     !insertmacro wails.deleteUninstaller
+
+    # A file still in use (the launcher or the game running) survives RMDir
+    # without an error; say so instead of a plain "Completed".
+    IfFileExists "$INSTDIR\*.*" 0 +4
+    DetailPrint "Some files couldn't be removed: $INSTDIR"
+    SetErrorLevel 1
+    MessageBox MB_OK|MB_ICONEXCLAMATION "${INFO_PRODUCTNAME} was uninstalled, but some files couldn't be removed, probably because they were in use. Delete this folder by hand:$\r$\n$\r$\n$INSTDIR" /SD IDOK
 SectionEnd
