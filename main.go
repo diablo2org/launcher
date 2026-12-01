@@ -122,6 +122,9 @@ func main() {
 	if wineHost != nil {
 		launcher = launch.NewWithPaths(wineHost.Registry(), wineHost.Start, wine.Paths())
 	}
+	// Close Diablo II ends every Game.exe and Diablo II.exe: natively, and
+	// under Wine, where the game's processes carry those names too.
+	launcher.SetCloser(launch.SystemProcesses{})
 
 	manager, err := core.New(st, listing, launcher, clientOpts...)
 	if err != nil {

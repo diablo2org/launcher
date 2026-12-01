@@ -233,6 +233,7 @@ type Launcher struct {
 	paths    Paths
 	sleep    func(context.Context, time.Duration) error
 	procs    Processes
+	closer   Closer
 	// started maps each game exe (exeKey) to the boxes this launcher
 	// started from it: process id to box index.
 	started map[string]map[int]int

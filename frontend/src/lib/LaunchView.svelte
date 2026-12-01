@@ -3,6 +3,7 @@
   import { ServerService } from "../../bindings/github.com/diablo2org/launcher/internal/app";
   import type { Login, ServerInfo } from "../../bindings/github.com/diablo2org/launcher/internal/core";
   import { bytes, errorText } from "./format";
+  import Icon from "./Icon.svelte";
   import NewsList from "./NewsList.svelte";
   import ServerLinks from "./ServerLinks.svelte";
   import { app, type ServerData } from "./state.svelte";
@@ -97,6 +98,28 @@
     loadLogin(info.id);
   }
 
+  // Close Diablo II: ends every Game.exe and Diablo II.exe, a hung one too,
+  // after the player agrees. Always offered, as a hung game can linger
+  // unseen.
+  let confirmClose = $state(false);
+  let closing = $state(false);
+  let closeNote = $state("");
+  let closeNoteTimer: ReturnType<typeof setTimeout> | undefined;
+
+  async function closeGames() {
+    confirmClose = false;
+    closing = true;
+    clearTimeout(closeNoteTimer);
+    try {
+      closeNote = (await ServerService.CloseGames()).message;
+    } catch (err) {
+      closeNote = errorText(err);
+    } finally {
+      closing = false;
+    }
+    closeNoteTimer = setTimeout(() => (closeNote = ""), 8000);
+  }
+
   async function setChannel(channel: string) {
     try {
       await ServerService.SetChannel(info.id, channel);
@@ -128,6 +151,34 @@
     </div>
 
     <div class="flex-1"></div>
+
+    {#if confirmClose}
+      <div class="mb-4 rounded-md border border-edge bg-panel/95 p-4" role="alertdialog" aria-label="Close Diablo II">
+        <p class="text-[13px] text-title">
+          This ends every running Game.exe and Diablo II.exe, hung ones included, and any other program called Game.exe. A game in progress
+          loses anything not yet saved.
+        </p>
+        <div class="mt-3 flex gap-2">
+          <button class="title rounded bg-accent px-4 py-1.5 text-[12px] !text-white hover:brightness-125" onclick={closeGames}>Close them all</button>
+          <button class="title rounded border border-edge px-4 py-1.5 text-[12px]" onclick={() => (confirmClose = false)}>Cancel</button>
+        </div>
+      </div>
+    {/if}
+
+    <div class="mb-2 flex items-center justify-end gap-3">
+      {#if closeNote}
+        <p class="min-w-0 truncate text-[12px] text-date drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]" role="status" title={closeNote}>{closeNote}</p>
+      {/if}
+      <button
+        class="title flex h-7 shrink-0 items-center gap-1.5 rounded-[3px] border border-edge bg-panel/80 px-3 text-[11px] transition-colors hover:border-muted hover:!text-title disabled:opacity-60"
+        title="Ends every running Diablo II, including hung ones"
+        disabled={closing}
+        onclick={() => (confirmClose = true)}
+      >
+        <span class="opacity-60"><Icon name="close" size={11} /></span>
+        {closing ? "Closing…" : "Close Diablo II"}
+      </button>
+    </div>
 
     {#if data.copyBytes > 0}
       <div class="mb-4 rounded-md border border-edge bg-panel/95 p-4" role="alertdialog" aria-label="Copy game archives">

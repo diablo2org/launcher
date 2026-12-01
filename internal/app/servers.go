@@ -10,6 +10,7 @@ import (
 	"github.com/diablo2org/launcher/internal/core"
 	"github.com/diablo2org/launcher/internal/fetch"
 	"github.com/diablo2org/launcher/internal/install"
+	"github.com/diablo2org/launcher/internal/launch"
 	"github.com/diablo2org/launcher/internal/logs"
 	"github.com/diablo2org/launcher/internal/sync"
 	"github.com/diablo2org/launcher/internal/updates"
@@ -213,6 +214,14 @@ func (s *ServerService) Update(ctx context.Context, id string, allowCopy bool) U
 func (s *ServerService) Play(ctx context.Context, id string) error {
 	slog.Info("play", "server", id)
 	return logged("play", id, s.m.Play(ctx, id))
+}
+
+// CloseGames ends every running Diablo II (every Game.exe and Diablo
+// II.exe), hung ones too, and says how many it ended.
+func (s *ServerService) CloseGames(ctx context.Context) (launch.Closed, error) {
+	slog.Info("close games")
+	c, err := s.m.CloseGames(ctx)
+	return c, logged("close games", "", err)
 }
 
 // Choices returns the player's picks for a server.

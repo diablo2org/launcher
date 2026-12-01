@@ -1104,6 +1104,12 @@ func (m *Manager) Update(ctx context.Context, id string, allowCopy bool, progres
 	return m.save()
 }
 
+// CloseGames ends every running Diablo II, whichever server's, hung ones
+// included.
+func (m *Manager) CloseGames(ctx context.Context) (launch.Closed, error) {
+	return m.launcher.CloseGames(ctx)
+}
+
 // Play starts the server's boxes.
 func (m *Manager) Play(ctx context.Context, id string) error {
 	p, err := m.Profile(ctx, id)

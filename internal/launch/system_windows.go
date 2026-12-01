@@ -1,6 +1,7 @@
 package launch
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -132,32 +133,81 @@ func (SystemProcesses) Running(exe string) (Running, error) {
 	}
 	name := filepath.Base(want)
 
+	err = eachProcess(func(n string) bool { return strings.EqualFold(n, name) }, func(pid uint32) {
+		path, perr := imagePath(pid)
+		switch {
+		case perr != nil:
+			slog.Info("a game process whose path can't be read", "pid", pid, "name", name, "err", perr)
+			r.Unreadable = append(r.Unreadable, int(pid))
+		case strings.EqualFold(filepath.Clean(path), want):
+			r.Mine = append(r.Mine, int(pid))
+		default:
+			slog.Info("a game process from another folder isn't counted", "pid", pid, "path", path, "want", want)
+		}
+	})
+	if err != nil {
+		return Running{}, err
+	}
+	return r, nil
+}
+
+// CloseGames ends, with TerminateProcess, every process named in
+// GameNames, whatever its folder; a hung game too, as it needs no reply from
+// the game. The launcher itself is never one.
+func (SystemProcesses) CloseGames(ctx context.Context) (Closed, error) {
+	var c Closed
+	self := uint32(os.Getpid())
+
+	err := eachProcess(IsGameName, func(pid uint32) {
+		if pid == self {
+			return
+		}
+		path, _ := imagePath(pid)
+		if err := terminate(pid); err != nil {
+			slog.Warn("close: can't end a game process", "pid", pid, "path", path, "err", err)
+			c.Failed++
+			return
+		}
+		slog.Info("close: ended a game process", "pid", pid, "path", path)
+		c.Ended++
+	})
+	return c, err
+}
+
+// eachProcess calls fn with the id of every running process whose exe file
+// name passes match.
+func eachProcess(match func(name string) bool, fn func(pid uint32)) error {
 	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
-		return r, err
+		return err
 	}
 	defer windows.CloseHandle(snap)
 
 	e := windows.ProcessEntry32{Size: uint32(unsafe.Sizeof(windows.ProcessEntry32{}))}
 	for err = windows.Process32First(snap, &e); err == nil; err = windows.Process32Next(snap, &e) {
-		if !strings.EqualFold(windows.UTF16ToString(e.ExeFile[:]), name) {
-			continue
-		}
-		path, perr := imagePath(e.ProcessID)
-		switch {
-		case perr != nil:
-			slog.Info("a game process whose path can't be read", "pid", e.ProcessID, "name", name, "err", perr)
-			r.Unreadable = append(r.Unreadable, int(e.ProcessID))
-		case strings.EqualFold(filepath.Clean(path), want):
-			r.Mine = append(r.Mine, int(e.ProcessID))
-		default:
-			slog.Info("a game process from another folder isn't counted", "pid", e.ProcessID, "path", path, "want", want)
+		if match(windows.UTF16ToString(e.ExeFile[:])) {
+			fn(e.ProcessID)
 		}
 	}
 	if !errors.Is(err, windows.ERROR_NO_MORE_FILES) {
-		return Running{}, err
+		return err
 	}
-	return r, nil
+	return nil
+}
+
+// terminate ends a process at once, and waits briefly for it to go.
+func terminate(pid uint32) error {
+	h, err := windows.OpenProcess(windows.PROCESS_TERMINATE|windows.SYNCHRONIZE, false, pid)
+	if err != nil {
+		return fmt.Errorf("open: %w", err)
+	}
+	defer windows.CloseHandle(h)
+
+	if err := windows.TerminateProcess(h, 1); err != nil {
+		return fmt.Errorf("terminate: %w", err)
+	}
+	windows.WaitForSingleObject(h, 3000)
+	return nil
 }
 
 // imagePath is the full path of a process's exe, or why Windows won't say.
