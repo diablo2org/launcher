@@ -273,6 +273,15 @@ const maxReply = 64 << 10
 // refused rather than followed, so the upload only ever goes to the URL the
 // player was shown. It isn't retried: the server may have taken it.
 func (c *Client) Post(ctx context.Context, rawURL, contentType string, body []byte) ([]byte, error) {
+	return c.post(ctx, rawURL, contentType, "", body)
+}
+
+// PostBearer is Post with an Authorization: Bearer header carrying token.
+func (c *Client) PostBearer(ctx context.Context, rawURL, contentType, token string, body []byte) ([]byte, error) {
+	return c.post(ctx, rawURL, contentType, token, body)
+}
+
+func (c *Client) post(ctx context.Context, rawURL, contentType, bearer string, body []byte) ([]byte, error) {
 	if err := c.Allowed(rawURL); err != nil {
 		return nil, err
 	}
@@ -283,6 +292,9 @@ func (c *Client) Post(ctx context.Context, rawURL, contentType string, body []by
 	}
 	req.Header.Set("User-Agent", "diablo2org-launcher")
 	req.Header.Set("Content-Type", contentType)
+	if bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+bearer)
+	}
 
 	h := *c.http
 	h.CheckRedirect = func(*http.Request, []*http.Request) error {

@@ -57,6 +57,9 @@ type Manager struct {
 	wine *wine.Host
 	// preferD2GL turns d2gl on where the player hasn't chosen, under Wine.
 	preferD2GL bool
+
+	// crash looks after crash reports to servers that take them.
+	crash crashes
 }
 
 // New returns a manager. clientOpts are passed to every fetch client, which
@@ -1154,6 +1157,9 @@ func (m *Manager) Play(ctx context.Context, id string) error {
 	}
 
 	dir := install.ServerDir(base, id)
+	if reportsCrashes(p) && m.CrashReports() {
+		c.Watch = m.crashWatch(p, id, dir)
+	}
 	windowed := slices.Contains(c.Flags, launch.WindowedFlag) || slices.Contains(p.Launch.DefaultFlags, launch.WindowedFlag)
 	if windowed && d2glOn(p, c.Components) {
 		// Only when Windowed is on: otherwise d2gl's own choice, made in its

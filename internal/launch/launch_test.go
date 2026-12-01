@@ -3,6 +3,7 @@ package launch
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -538,5 +539,48 @@ func TestLaunchCountsUnreadableBoxesItStarted(t *testing.T) {
 	}
 	if started != 3 {
 		t.Errorf("started %d boxes, want 3", started)
+	}
+}
+
+func TestLaunchWatch(t *testing.T) {
+	base := t.TempDir()
+	server := filepath.Join(base, "hellforged")
+	os.MkdirAll(server, 0o755)
+	os.WriteFile(filepath.Join(server, "Game.exe"), []byte("exe"), 0o644)
+
+	var started []Box
+	l := New(&fakeRegistry{strings: map[string]string{}}, func(b Box) error { started = append(started, b); return nil })
+	l.sleep = func(context.Context, time.Duration) error { return nil }
+
+	p := profile()
+	p.Launch.MaxInstances = 2
+	var events []string
+	c := Choices{Instances: 2, Watch: func(box int) (func(uint32), func()) {
+		events = append(events, "watch "+strconv.Itoa(box))
+		return func(code uint32) { events = append(events, fmt.Sprintf("ended %d 0x%X", box, code)) },
+			func() { events = append(events, "abandon "+strconv.Itoa(box)) }
+	}}
+
+	if err := l.Launch(context.Background(), base, server, p, c, 0); err != nil {
+		t.Fatal(err)
+	}
+	// Each box is watched before it starts, and the starter gets what to
+	// call with its exit code.
+	started[1].Ended(0xC0000005)
+	if want := []string{"watch 0", "watch 1", "ended 1 0xC0000005"}; !reflect.DeepEqual(events, want) {
+		t.Errorf("events = %v, want %v", events, want)
+	}
+
+	// A box that never ran is abandoned; one that closed as it started
+	// isn't, as its starter reports its exit.
+	events = nil
+	l.start = func(Box) error { return errors.New("no such file") }
+	if err := l.Launch(context.Background(), base, server, p, c, 0); err == nil || !reflect.DeepEqual(events, []string{"watch 0", "abandon 0"}) {
+		t.Errorf("err = %v, events = %v", err, events)
+	}
+	events = nil
+	l.start = func(Box) error { return &StartupError{Code: 0xC0000005} }
+	if err := l.Launch(context.Background(), base, server, p, c, 0); err == nil || !reflect.DeepEqual(events, []string{"watch 0"}) {
+		t.Errorf("err = %v, events = %v", err, events)
 	}
 }

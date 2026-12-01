@@ -1,0 +1,56 @@
+<Application>Diablo II
+<Inspector.ProjectId>12
+<Inspector.Module>Game.exe
+<Inspector.Milestone>1.14d
+<Inspector.BuildNumber>1.14.3.71
+<Inspector.Platform>Win32
+<Inspector.IssueType>Exception
+<Inspector.Priority>1 - Critical
+<Inspector.PrimaryAssignment>
+<Inspector.Assignments>
+<Process.UserIsAdmin> FALSE
+<Process.Elevated> UNKNOWN
+<Process.Path> C:\Users\Sean Smith\Games\Diablo II\hellforged\Game.exe
+<Process.Name> Game.exe
+<Process.ParentProcessPath> C:\Users\Sean Smith\AppData\Local\Programs\D2 Launcher\launcher.exe
+<Process.ParentProcessName> launcher.exe
+<Process.GrandParentProcessPath> C:\Windows\explorer.exe
+<Process.GrandParentProcessName> explorer.exe
+<Locale.Game> English
+<Locale.System> English
+<Game.Type> Client
+<Game.Build> 79b7ae8fe1e97d05d57ebdc4b65bf012d38c797e
+<Inspector.Summary:>
+ACCESS_VIOLATION (The instruction at 0x00666F1C referenced memory at 0x00000040. The memory could not be read.)
+<:Inspector.Summary>
+<Inspector.Assertion:>
+DBG-ADDR<00666F1C>("") (00000000,0019F6C8,00000040,0B5C2E00)
+DBG-ADDR<00673A83>("")
+DBG-ADDR<00673F5D>("")
+6F8A7BD5 glide3x.dll         d2gl::GlideWrapper::grDrawVertexArray+85 (0B5C2E00,00000004,0019F700,00000000)
+DBG-ADDR<0064250C>("")
+DBG-ADDR<006681C0>("")
+DBG-ADDR<75A1FA29>("C:\Windows\System32\KERNEL32.DLL")
+<:Inspector.Assertion>
+Registers:
+   EAX:0x00000040   EBX:0x0b5c2e00   ECX:0x00000000   EDX:0x0019f6c8   ESI:0x0b5c2e00   EDI:0x00000004
+   EBP:0x0019f6f0   ESP:0x0019f6c0   EIP:0x00666f1c   FLG:0x00010246
+    CS:0x00000023    DS:0x0000002b    ES:0x0000002b    SS:0x0000002b    FS:0x00000053    GS:0x0000002b
+Threads:
+Thread 0x00002f14 "Main Thread" [Stack Base: 0x001A0000 Used Space: 2368/1048576 bytes]
+DBG-ADDR<00666F1C>("")
+DBG-ADDR<00673A83>("")
+Thread 0x00003a08 [Stack Base: 0x0C2F0000 Used Space: 612/262144 bytes]
+DBG-ADDR<77E92C3C>("C:\Windows\SYSTEM32\ntdll.dll")
+<Inspector.DebugModules:>
+DBG-MODULE<00400000 005BA000 "Game.exe" "C:\Users\Sean Smith\Games\Diablo II\hellforged\Game.exe" 1497369296 {00000000-0000-0000-0000000000000000} 0 0>
+DBG-MODULE<6F880000 00062000 "glide3x.dll" "C:\Users\Sean Smith\Games\Diablo II\hellforged\glide3x.dll" 1731283200 {5e1c2a6b-0d33-4f8e-9a1b2c3d4e5f6071} 1 1>
+DBG-MODULE<70B40000 00048000 "dbghelp.dll" "C:\Users\Sean Smith\Games\Diablo II\hellforged\dbghelp.dll" 1732579200 {8a2b1c3d-4e5f-4061-8a7b9c0d1e2f3a4b} 1 1>
+DBG-MODULE<75A00000 000F0000 "KERNEL32.DLL" "C:\Windows\System32\KERNEL32.DLL" 0 {00000000-0000-0000-0000000000000000} 0 0>
+<:Inspector.DebugModules>
+<Inspector.HashBlock:>
+DBG-OPTIONS<FunctionsOnly>
+DBG-ADDR<00666F1C>("")
+DBG-ADDR<00673A83>("")
+DBG-OPTIONS<>
+<:Inspector.HashBlock>

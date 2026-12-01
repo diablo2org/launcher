@@ -30,6 +30,10 @@ type State struct {
 	// Welcomed records that the player has been through the first-run
 	// screen.
 	Welcomed bool `json:"welcomed"`
+	// CrashReportsOff stops crash reports going to servers that take them
+	// (those with an authd login). They're sent unless the player turns
+	// them off.
+	CrashReportsOff bool `json:"crashReportsOff,omitempty"`
 }
 
 // Server is what the launcher remembers about one server.

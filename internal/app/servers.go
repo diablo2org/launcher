@@ -337,6 +337,16 @@ func (s *ServerService) SetLaunchDelay(ms int) error {
 	return s.m.SetLaunchDelay(ms)
 }
 
+// CrashReports reports whether crash reports go to servers that take them.
+func (s *ServerService) CrashReports() bool {
+	return s.m.CrashReports()
+}
+
+// SetCrashReports turns crash reports on or off, for every server.
+func (s *ServerService) SetCrashReports(on bool) error {
+	return s.m.SetCrashReports(on)
+}
+
 // Version is the launcher's version, shown in the corner.
 func (s *ServerService) Version() string {
 	return Version

@@ -131,6 +131,58 @@ func (c *Client) Refresh(ctx context.Context, refresh string) (*Grant, error) {
 	return parse(data)
 }
 
+// DownloadToken trades the refresh token for a download token, the short-lived
+// bearer token authd's download and crash routes take. Unlike Refresh it
+// leaves the refresh token as it is.
+func (c *Client) DownloadToken(ctx context.Context, refresh string) (string, error) {
+	data, err := c.fetch.Post(ctx, c.base+"/download-token", "text/plain", []byte(refresh))
+	if err != nil {
+		var se *fetch.StatusError
+		if errors.As(err, &se) && se.Code == http.StatusUnauthorized {
+			return "", ErrLoggedOut
+		}
+		return "", err
+	}
+	var answer struct {
+		Token string `json:"token"`
+	}
+	if err := json.Unmarshal(data, &answer); err != nil {
+		return "", fmt.Errorf("the login service's answer: %w", err)
+	}
+	if answer.Token == "" {
+		return "", errors.New("the login service answered without a download token")
+	}
+	return answer.Token, nil
+}
+
+// CrashAnswer is authd's answer to a crash report.
+type CrashAnswer struct {
+	ID string `json:"id"`
+	// Status is "stored", or "duplicate" for a report it already has.
+	Status string `json:"status"`
+}
+
+// MaxCrashBytes is the largest crash report authd takes.
+const MaxCrashBytes = 1 << 20
+
+// SendCrash posts a crash report, a JSON body of at most MaxCrashBytes, with
+// a download token. A refusal is a *fetch.StatusError, so the caller can
+// tell a 429 from the rest.
+func (c *Client) SendCrash(ctx context.Context, token string, body []byte) (*CrashAnswer, error) {
+	if len(body) > MaxCrashBytes {
+		return nil, errors.New("the crash report is larger than the login service takes")
+	}
+	data, err := c.fetch.PostBearer(ctx, c.base+"/crash", "application/json", token, body)
+	if err != nil {
+		return nil, err
+	}
+	var answer CrashAnswer
+	if err := json.Unmarshal(data, &answer); err != nil {
+		return nil, fmt.Errorf("the login service's answer: %w", err)
+	}
+	return &answer, nil
+}
+
 func parse(data []byte) (*Grant, error) {
 	var g Grant
 	if err := json.Unmarshal(data, &g); err != nil {

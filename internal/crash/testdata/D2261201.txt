@@ -1,0 +1,9 @@
+------------------------------------------------------
+2026-12-01 19:02:11
+Diablo II running under Windows NT (Version 10.000)
+Application Path: C:\Users\Sean Smith\Games\Diablo II\hellforged\Game.exe
+Computer name: SEANS-PC
+Local IP: 192.168.1.20
+Total Physical Memory: 16301.55MB
+19:02:11.412    D2UP_TICKET=abcdef0123 handed over
+19:14:37.090    [Assertion Failure] (ACCESS_VIOLATION) failed at Game.exe+0x266f1c(0)

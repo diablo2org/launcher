@@ -115,7 +115,11 @@ func StartProcess(b Box) error {
 		if b.Exited != nil {
 			b.Exited()
 		}
-		exited <- uint32(cmd.ProcessState.ExitCode())
+		code := uint32(cmd.ProcessState.ExitCode())
+		if b.Ended != nil {
+			b.Ended(code)
+		}
+		exited <- code
 	}()
 	return WatchStart(exited, false)
 }

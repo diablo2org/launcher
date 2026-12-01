@@ -124,3 +124,49 @@ func TestEnv(t *testing.T) {
 		}
 	}
 }
+
+func TestDownloadTokenAndCrash(t *testing.T) {
+	c, _ := server(t, func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		switch r.URL.Path {
+		case "/download-token":
+			if r.Header.Get("Content-Type") != "text/plain" || string(body) != "r1" {
+				http.Error(w, `{"error":"no"}`, http.StatusUnauthorized)
+				return
+			}
+			io.WriteString(w, `{"token":"dl1","channels":["beta"],"expires_in":14400}`)
+		case "/crash":
+			switch {
+			case r.Header.Get("Authorization") != "Bearer dl1":
+				http.Error(w, `{"error":"a download token is required"}`, http.StatusUnauthorized)
+			case r.Header.Get("Content-Type") != "application/json" || string(body) != `{"id":"ab"}`:
+				http.Error(w, `{"error":"not a crash report"}`, http.StatusBadRequest)
+			default:
+				io.WriteString(w, `{"id":"ab","status":"stored"}`)
+			}
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	ctx := context.Background()
+
+	tok, err := c.DownloadToken(ctx, "r1")
+	if err != nil || tok != "dl1" {
+		t.Fatalf("DownloadToken = %q, %v", tok, err)
+	}
+	if _, err := c.DownloadToken(ctx, "old"); !errors.Is(err, ErrLoggedOut) {
+		t.Errorf("refused refresh token: %v", err)
+	}
+
+	a, err := c.SendCrash(ctx, tok, []byte(`{"id":"ab"}`))
+	if err != nil || a.ID != "ab" || a.Status != "stored" {
+		t.Errorf("SendCrash = %+v, %v", a, err)
+	}
+	var se *fetch.StatusError
+	if _, err := c.SendCrash(ctx, "bad", []byte(`{"id":"ab"}`)); !errors.As(err, &se) || se.Code != http.StatusUnauthorized {
+		t.Errorf("bad token: %v", err)
+	}
+	if _, err := c.SendCrash(ctx, tok, make([]byte, MaxCrashBytes+1)); err == nil {
+		t.Error("a body over 1 MiB was sent")
+	}
+}

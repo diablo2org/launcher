@@ -140,7 +140,11 @@ then, if they publish a profile, add it from All servers by its URL, or with a
 (the launcher's logs, Diablo II's crash logs and your settings, with your
 user folder replaced by `%USERPROFILE%`) and saves it as a zip to attach to
 your report. Nothing is uploaded unless a server sets up its own report
-address, and then only after you press Send. *Logs* opens the folder:
+address, and then only after you press Send. The one exception is
+**crash reports** to servers with their own Discord login (such as
+Hellforged): when Diablo II crashes there, its crash log goes to that
+server's team, with your user folder and login left out. Turn this off
+under **Settings → General → Send crash reports to the server**. *Logs* opens the folder:
 
 - Windows: `%LOCALAPPDATA%\diablo2org\launcher\logs\launcher.log`
 - macOS: `~/Library/Caches/diablo2org/launcher/logs/launcher.log`
@@ -285,6 +289,10 @@ from each server folder, and any files a server's profile asks for in
 Nothing is uploaded, unless the current server's profile sets
 `report.url`: then the button sends a report holding only that server's
 files there, and saves it in `reports\` if it can't (SPEC 3.4).
+When the game crashes on a server with an authd login, `internal/crash`
+finds the crash (Diablo II's `BlizzardError\<time>\Crash.txt`, or a
+Windows exit code such as 0xC0000005) and the launcher sends a scrubbed
+report to the server's authd in the background (SPEC 7.2, step 5).
 
 ### Layout
 
@@ -301,6 +309,8 @@ files there, and saves it in `reports\` if it can't (SPEC 3.4).
 - `internal/launch`: Battle.net registry values and starting boxes.
 - `internal/logs`, `internal/report`: the log file, crash capture and bug
   reports.
+- `internal/crash`: finds a game crash and builds the report a server's
+  authd takes.
 - `internal/core`: everything the launcher does, independent of the UI.
 - `internal/app`: the thin services the frontend calls.
 - `frontend/`: Svelte 5, TypeScript and Tailwind.

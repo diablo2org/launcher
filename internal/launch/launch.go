@@ -34,6 +34,11 @@ type Choices struct {
 	// early or shared between boxes. The func it returns, when set, is called
 	// once the box has exited or couldn't be started, possibly more than once.
 	Env func(ctx context.Context, box int) ([]string, func(), error)
+	// Watch, when set, is told just before each box starts. It returns the
+	// func to call with the box's exit code once it has exited, which a
+	// starter that can tell does, and the func Launch calls instead when the
+	// box couldn't be started at all.
+	Watch func(box int) (ended func(code uint32), abandon func())
 }
 
 // Box is one game process to start.
@@ -53,6 +58,10 @@ type Box struct {
 	// Exited, when set, is called once the box has exited, by a starter that
 	// can tell.
 	Exited func()
+	// Ended, when set, is called with the box's exit code once it has
+	// exited, by a starter that can tell. Under Wine the code is Wine's,
+	// which keeps only the low byte of the game's.
+	Ended func(code uint32)
 }
 
 // d2glProfile is the d2gl config a box uses when profiles are split. d2gl
@@ -417,10 +426,21 @@ func (l *Launcher) Launch(ctx context.Context, base, serverDir string, p *spec.P
 			b.Env, b.Exited = env, exited
 		}
 
+		var abandon func()
+		if c.Watch != nil {
+			b.Ended, abandon = c.Watch(i)
+		}
+
 		slog.Info("starting box", "box", i+1, "exe", b.Exe, "args", b.Args)
 		if err := l.start(b); err != nil {
 			if b.Exited != nil {
 				b.Exited()
+			}
+			// A box that closed as it started has run, and its starter
+			// reports its exit; any other error means it never ran.
+			var startup *StartupError
+			if abandon != nil && !errors.As(err, &startup) {
+				abandon()
 			}
 			return fmt.Errorf("starting box %d: %w", i+1, err)
 		}

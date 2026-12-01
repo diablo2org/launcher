@@ -751,6 +751,34 @@ The launcher then:
    Anything else, or another secret, is closed without an answer. A game that
    doesn't know the variable plays on with the ticket it was started with.
 
+5. Sends a **crash report** when the game crashes, unless the player turned
+   off Settings, General, Send crash reports to the server. A box crashed
+   when Diablo II's crash handler wrote a `Crash.txt` while it ran (1.14d
+   writes `%TEMP%\BlizzardError\<yyyy-mm-dd hh.mm.ss>\Crash.txt`; under
+   Wine, `%TEMP%` is in the Wine prefix), or, on Windows, when it exited with
+   an NTSTATUS error such as `0xC0000005`. The launcher trades the refresh
+   token for a download token (`POST <url>/download-token`, the refresh
+   token as the body) and posts the report to `POST <url>/crash` with it as
+   `Authorization: Bearer`:
+   `{"id", "version", "channel", "time", "fault", "frames", "registers",
+   "modules", "blizzard_frames", "files"}`, at most 1 MiB. `id` is 32 hex
+   digits, the same for the same crash folder, so a crash is sent once.
+   `version` is the channel manifest's version, `channel` is `auth.channel`.
+   `fault`, `frames` (`Module+0xoffset`), `registers` and `blizzard_frames`
+   (absolute addresses) are read from `Crash.txt`; `modules` holds the
+   SHA-256 of each DLL in the server folder that a frame names. `files`
+   holds the start of `Crash.txt` and the end of each log the run wrote in
+   the server folder (`D2<yymmdd>.txt`, any `*.log` such as `d2gl.log`, and
+   files matching `report.files`), at most 64 KiB each. Minidumps are never
+   sent. Before sending, lines naming a ticket, token, refresh, password,
+   secret, cookie or authorization are dropped, the user folder becomes
+   `C:\Users\<user>`, and the computer's name and IP are blanked. A
+   box whose end the launcher didn't see, because it was closed first, is
+   checked at its next start (for a day). A report authd can't take now
+   (429, 503, or no connection) waits for the next start; one it refuses
+   (400, 413) is dropped. All of this runs in the background and is logged
+   only to the launcher's log. Servers without `auth` get none of it.
+
 The game side (logging on with the ticket, the tunnel) is the server's own
 game code; the launcher only hands the login over.
 
@@ -859,6 +887,9 @@ launcher keeps:
 - Per server it stores: the chosen channel, component versions, flag
   settings, instance count, d2gl box profiles and recommended settings still
   to be written (6.1).
+- For servers with an authd login, `crash\` in the launcher's folder keeps
+  the ids of crash reports sent, boxes whose end it hasn't seen yet, and
+  reports waiting to be sent again (7.2).
 - It stores nothing inside the base install, and nothing inside the server
   folder except what manifests and file settings write there.
 

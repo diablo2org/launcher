@@ -129,7 +129,11 @@ func (h *Host) Start(b launch.Box) error {
 			b.Exited()
 		}
 		// -1 is Wine ended by a signal: a failure, not a clean exit.
-		exited <- uint32(cmd.ProcessState.ExitCode())
+		code := uint32(cmd.ProcessState.ExitCode())
+		if b.Ended != nil {
+			b.Ended(code)
+		}
+		exited <- code
 	}()
 	// Wine passes on only the low byte of the game's exit code, so its
 	// failures can't be told apart.

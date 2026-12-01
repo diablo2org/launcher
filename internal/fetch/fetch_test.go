@@ -435,3 +435,22 @@ func TestPost(t *testing.T) {
 		t.Errorf("other host: %v", err)
 	}
 }
+
+func TestPostBearer(t *testing.T) {
+	srv, c := server(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer tok" {
+			http.Error(w, "no", http.StatusUnauthorized)
+			return
+		}
+		w.Write([]byte("ok"))
+	})
+
+	if reply, err := c.PostBearer(context.Background(), srv.URL+"/crash", "application/json", "tok", []byte("{}")); err != nil || string(reply) != "ok" {
+		t.Errorf("PostBearer = %q, %v", reply, err)
+	}
+	// Plain Post sends no Authorization header.
+	var status *StatusError
+	if _, err := c.Post(context.Background(), srv.URL+"/crash", "application/json", []byte("{}")); !errors.As(err, &status) || status.Code != http.StatusUnauthorized {
+		t.Errorf("Post without a token = %v", err)
+	}
+}

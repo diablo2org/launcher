@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
@@ -135,6 +136,13 @@ func main() {
 	}
 
 	manager.SetBaseInstaller(baseInstaller(root))
+	manager.SetLauncherVersion(app.Version)
+	// Crashes from runs this launcher didn't see end, and crash reports
+	// that couldn't be sent: in the background, once the window is up.
+	go func() {
+		time.Sleep(15 * time.Second)
+		manager.ResumeCrashReports(context.Background())
+	}()
 
 	var a *application.App
 	var window *application.WebviewWindow

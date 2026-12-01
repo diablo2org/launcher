@@ -41,6 +41,8 @@
   let error = $state("");
   let delay = $state(2000);
   ServerService.LaunchDelay().then((ms) => (delay = ms));
+  let crashReports = $state(true);
+  ServerService.CrashReports().then((on) => (crashReports = on));
 
   async function run(action: () => Promise<unknown>) {
     verifyResult = "";
@@ -397,6 +399,22 @@
               <option value={ms}>{ms / 1000} sec</option>
             {/each}
           </select>
+        </div>
+
+        <div class="flex items-center gap-4 border-b border-line py-4">
+          {@render row(
+            "Send crash reports to the server",
+            "When Diablo II crashes on a server with its own login, send its crash log to that server's team. Your user folder and login are left out.",
+            false,
+          )}
+          <Toggle
+            label="Send crash reports to the server"
+            checked={crashReports}
+            onchange={async (on) => {
+              await run(() => ServerService.SetCrashReports(on));
+              crashReports = await ServerService.CrashReports();
+            }}
+          />
         </div>
 
         <div class="flex items-center gap-4 border-b border-line py-4">
