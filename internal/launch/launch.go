@@ -31,8 +31,9 @@ type Choices struct {
 	SplitD2GL bool
 	// Env, when set, gives each box its extra environment just before it
 	// starts, such as a single-use login ticket, which must not be fetched
-	// early or shared between boxes.
-	Env func(ctx context.Context, box int) ([]string, error)
+	// early or shared between boxes. The func it returns, when set, is called
+	// once the box has exited or couldn't be started, possibly more than once.
+	Env func(ctx context.Context, box int) ([]string, func(), error)
 }
 
 // Box is one game process to start.
@@ -49,6 +50,9 @@ type Box struct {
 	// Started, when set, is told the process id once the box has started,
 	// before the Starter returns. A starter that can't tell leaves it be.
 	Started func(pid int)
+	// Exited, when set, is called once the box has exited, by a starter that
+	// can tell.
+	Exited func()
 }
 
 // d2glProfile is the d2gl config a box uses when profiles are split. d2gl
@@ -405,15 +409,18 @@ func (l *Launcher) Launch(ctx context.Context, base, serverDir string, p *spec.P
 		b.Started = func(pid int) { l.track(b.Exe, i, pid) }
 
 		if c.Env != nil {
-			env, err := c.Env(ctx, i)
+			env, exited, err := c.Env(ctx, i)
 			if err != nil {
 				return fmt.Errorf("logging in box %d: %w", i+1, err)
 			}
-			b.Env = env
+			b.Env, b.Exited = env, exited
 		}
 
 		slog.Info("starting box", "box", i+1, "exe", b.Exe, "args", b.Args)
 		if err := l.start(b); err != nil {
+			if b.Exited != nil {
+				b.Exited()
+			}
 			return fmt.Errorf("starting box %d: %w", i+1, err)
 		}
 	}

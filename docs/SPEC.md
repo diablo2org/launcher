@@ -689,6 +689,17 @@ The launcher then:
    `D2UP_TUNNEL_TOKEN`. Any `D2UP_` variable in the launcher's own
    environment is dropped first. The game's own code reads them once and
    removes them.
+4. Answers the running game when it asks for a **fresh ticket**, such as one
+   whose player waited on the main menu until the first had expired. Each
+   box also gets `D2UP_LAUNCHER_LINK=127.0.0.1:<port>/<secret>`: the
+   launcher listens on that loopback port while it's open, and the secret (64
+   hex digits) is the box's own and ends with it. The game connects and
+   sends one line, `D2LINK/1 ticket <secret>`, and gets one back:
+   `D2LINK/1 ok <account> <ticket> <tunnel token or ->`,
+   `D2LINK/1 error loggedout` (logged out, or logged in to another account
+   than the box's) or `D2LINK/1 error failed`. Lines end in a single LF.
+   Anything else, or another secret, is closed without an answer. A game that
+   doesn't know the variable plays on with the ticket it was started with.
 
 The game side (logging on with the ticket, the tunnel) is the server's own
 game code; the launcher only hands the login over.

@@ -111,6 +111,9 @@ func StartProcess(b Box) error {
 	exited := make(chan uint32, 1)
 	go func() {
 		cmd.Wait()
+		if b.Exited != nil {
+			b.Exited()
+		}
 		exited <- uint32(cmd.ProcessState.ExitCode())
 	}()
 	return WatchStart(exited, false)

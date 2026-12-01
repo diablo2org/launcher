@@ -48,6 +48,10 @@ type Manager struct {
 	baseInstaller  BaseInstaller
 	installingBase bool
 
+	// logins looks after the servers' saved logins and the games' way to ask
+	// for a fresh one.
+	logins logins
+
 	// wine runs the game on macOS and Linux; nil on Windows.
 	wine *wine.Host
 	// preferD2GL turns d2gl on where the player hasn't chosen, under Wine.

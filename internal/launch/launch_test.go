@@ -361,12 +361,13 @@ func TestLaunchEnvPerBox(t *testing.T) {
 	p := profile()
 	p.Launch.MaxInstances = 3
 	asked := 0
-	c := Choices{Instances: 3, Env: func(_ context.Context, box int) ([]string, error) {
+	var exited []int
+	c := Choices{Instances: 3, Env: func(_ context.Context, box int) ([]string, func(), error) {
 		asked++
 		if box == 2 {
-			return nil, errors.New("logged out")
+			return nil, nil, errors.New("logged out")
 		}
-		return []string{"D2UP_TICKET=t" + strconv.Itoa(box)}, nil
+		return []string{"D2UP_TICKET=t" + strconv.Itoa(box)}, func() { exited = append(exited, box) }, nil
 	}}
 
 	err := l.Launch(context.Background(), base, server, p, c, 0)
@@ -377,6 +378,17 @@ func TestLaunchEnvPerBox(t *testing.T) {
 	// login stops the boxes after it.
 	if asked != 3 || len(started) != 2 || started[0].Env[0] != "D2UP_TICKET=t0" || started[1].Env[0] != "D2UP_TICKET=t1" {
 		t.Errorf("asked %d, started %+v", asked, started)
+	}
+
+	// The starter is given what to call when the box exits.
+	if started[1].Exited(); len(exited) != 1 || exited[0] != 1 {
+		t.Errorf("exited = %v, want box 1 alone", exited)
+	}
+	// A box that can't be started has exited.
+	exited = nil
+	l.start = func(Box) error { return errors.New("no such file") }
+	if err := l.Launch(context.Background(), base, server, p, c, 0); err == nil || len(exited) != 1 || exited[0] != 0 {
+		t.Errorf("err = %v, exited = %v, want box 0", err, exited)
 	}
 }
 
@@ -457,7 +469,10 @@ func TestLaunchTopsUp(t *testing.T) {
 	procs.pids = []int{102, 103}
 	started, slept = nil, 0
 	var asked []int
-	c.Env = func(_ context.Context, box int) ([]string, error) { asked = append(asked, box); return nil, nil }
+	c.Env = func(_ context.Context, box int) ([]string, func(), error) {
+		asked = append(asked, box)
+		return nil, nil, nil
+	}
 	if err := l.Launch(context.Background(), base, server, p, c, time.Second); err != nil {
 		t.Fatal(err)
 	}

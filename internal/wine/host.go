@@ -125,6 +125,9 @@ func (h *Host) Start(b launch.Box) error {
 			err = nil
 		}
 		slog.Info("box exited", "exe", filepath.Base(b.Exe), "err", err)
+		if b.Exited != nil {
+			b.Exited()
+		}
 		// -1 is Wine ended by a signal: a failure, not a clean exit.
 		exited <- uint32(cmd.ProcessState.ExitCode())
 	}()
