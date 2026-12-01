@@ -166,8 +166,8 @@ jobs:
       # Tagged releases are signed with the Developer ID certificate and
       # notarized; see build/darwin/sign.sh. As on Windows, the secrets only
       # reach the steps that sign, and a fork's tags build unsigned.
-      #SIGN: ${{ github.ref_type == 'tag' && github.repository == 'diablo2org/launcher' }}
-      SIGN: false
+      SIGN: ${{ github.ref_type == 'tag' && github.repository == 'diablo2org/launcher' }}
+      #SIGN: false
     steps:
       - uses: actions/checkout@v4
 
