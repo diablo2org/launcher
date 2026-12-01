@@ -70,6 +70,7 @@ ManifestDPIAware true
 
 !insertmacro MUI_PAGE_WELCOME # Welcome to the installer page.
 # !insertmacro MUI_PAGE_LICENSE "resources\eula.txt" # Adds a EULA page to the installer
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE dirLeave # Refuse a folder this user can't write to, with a reason.
 !insertmacro MUI_PAGE_DIRECTORY # In which folder install page.
 !insertmacro MUI_PAGE_INSTFILES # Installing page.
 !insertmacro MUI_PAGE_FINISH # Finished installation page.
@@ -135,6 +136,25 @@ Function .onInit
    setdir:
    StrCpy $INSTDIR $0
    done:
+FunctionEnd
+
+# The installer runs without administrator rights, so a folder like Program
+# Files used to fail half way with a vague error. Check it on the folder page
+# instead and stay there. Not offering to run as administrator on purpose:
+# every self-update would then ask for it too.
+Function dirLeave
+; A machine install runs as administrator, so only a user install checks.
+!if "${WAILS_INSTALL_SCOPE}" == "user"
+    ClearErrors
+    CreateDirectory "$INSTDIR"
+    FileOpen $0 "$INSTDIR\install-write-test.tmp" w
+    IfErrors 0 writable
+    MessageBox MB_OK|MB_ICONEXCLAMATION "This folder needs administrator rights, and ${INFO_PRODUCTNAME} installs without them so its updates never ask:$\r$\n$\r$\n$INSTDIR$\r$\n$\r$\nPick a folder of your own, such as the one suggested at first:$\r$\n$LOCALAPPDATA\Programs\${INFO_PRODUCTNAME}" /SD IDOK
+    Abort
+    writable:
+    FileClose $0
+    Delete "$INSTDIR\install-write-test.tmp"
+!endif
 FunctionEnd
 
 Section
