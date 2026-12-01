@@ -575,11 +575,15 @@ page for that server. They write to files inside the server folder only.
   component is on.
 - **`target`**, one of:
   - a file key: `file` (a path under the same rules as manifest paths),
-    `format` and `key`, plus `section` for `ini`.
+    `format` and `key`, plus `section` for `ini` (and for `json`, where the
+    key is inside an object).
   - a launch flag: `flag`, for `bool` only. The flag MUST be one of
     `launch.allowedFlags`.
 - **`format`**:
   - `ini`: `key=value` lines under `[section]` headers; `;` comments.
+  - `json`: a scalar in the top-level object `section` names, or at the top
+    level without one, such as SGD2FreeRes's `SGD2FreeResolution.json`. Only a
+    key the file already has is changed, and only its value's text.
   - `bh`: `Key: Value` lines with `//` comments. For `bool`, only the leading
     `True`/`False` is replaced, so a hotkey after it survives.
 - **Editing rules**: the launcher changes only the value of the declared key,

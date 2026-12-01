@@ -254,3 +254,105 @@ func TestRejectsEscapingPath(t *testing.T) {
 		t.Errorf("Read outside the folder: %v", err)
 	}
 }
+
+const freeResJSON = "{\n" +
+	"    \"SlashGaming Diablo II Free Resolution\": {\n" +
+	"        \"!!!Metadata (Do not modify)!!!\": {\n" +
+	"            \"Major Version A\": 3\n" +
+	"        },\n" +
+	"        \"Ingame Resolutions\": [\n" +
+	"            \"640x480\",\n" +
+	"            \"800x600\"\n" +
+	"        ],\n" +
+	"        \"Ingame Resolution Mode\": 1,\n" +
+	"        \"Main Menu Resolution\": \"800x600\",\n" +
+	"        \"Enable Screen Border Frame?\": true\n" +
+	"    },\n" +
+	"    \"!!!Globals!!!\": {\n" +
+	"        \"Ingame Resolution Mode\": 9\n" +
+	"    },\n" +
+	"    \"Top\": 5\n" +
+	"}\n"
+
+func TestJSON(t *testing.T) {
+	const section = "SlashGaming Diablo II Free Resolution"
+	mode := setting("mode", "int", "json", section, "Ingame Resolution Mode")
+	frame := setting("frame", "bool", "json", section, "Enable Screen Border Frame?")
+	menu := setting("menu", "string", "json", section, "Main Menu Resolution")
+	top := setting("top", "int", "json", "", "Top")
+
+	for _, start := range []string{freeResJSON, "\ufeff" + freeResJSON, strings.ReplaceAll(freeResJSON, "\n", "\r\n")} {
+		dir := fixture(t, start)
+		want := start
+		for _, c := range []struct {
+			s        spec.Setting
+			was, set interface{}
+			old, new string
+		}{
+			{mode, 1, 4, "Mode\": 1,", "Mode\": 4,"},
+			{frame, true, false, "Frame?\": true", "Frame?\": false"},
+			{menu, "800x600", "1068x600", "Resolution\": \"800x600\"", "Resolution\": \"1068x600\""},
+			{top, 5, 6, "Top\": 5", "Top\": 6"},
+		} {
+			if v, err := Read(dir, c.s); err != nil || v != c.was {
+				t.Fatalf("%s: read %v, %v; want %v", c.s.ID, v, err, c.was)
+			}
+			if err := Write(dir, c.s, c.set); err != nil {
+				t.Fatal(err)
+			}
+			want = strings.Replace(want, c.old, c.new, 1)
+			if got := contents(t, dir); got != want {
+				t.Fatalf("%s: file is now %q, want %q", c.s.ID, got, want)
+			}
+		}
+	}
+}
+
+func TestJSONChoiceOfNumbers(t *testing.T) {
+	s := setting("mode", "choice", "json", "SlashGaming Diablo II Free Resolution", "Ingame Resolution Mode")
+	s.Options = []spec.Option{{Value: "1"}, {Value: "4"}, {Value: "x"}}
+
+	dir := fixture(t, freeResJSON)
+	if v, err := Read(dir, s); err != nil || v != "1" {
+		t.Fatalf("read %v, %v", v, err)
+	}
+	if err := Write(dir, s, "4"); err != nil {
+		t.Fatal(err)
+	}
+	if want := strings.Replace(freeResJSON, "Mode\": 1", "Mode\": 4", 1); contents(t, dir) != want {
+		t.Errorf("file is now %q", contents(t, dir))
+	}
+	if err := Write(dir, s, "x"); err == nil {
+		t.Error("text was written over a number")
+	}
+}
+
+func TestJSONLeavesWhatItCantSet(t *testing.T) {
+	missing := setting("m", "int", "json", "SlashGaming Diablo II Free Resolution", "No Such Key")
+	missing.Default = float64(7)
+	list := setting("l", "int", "json", "SlashGaming Diablo II Free Resolution", "Ingame Resolutions")
+	noSection := setting("n", "int", "json", "Nothing", "Top")
+
+	dir := fixture(t, freeResJSON)
+	if v, err := Read(dir, missing); err != nil || v != 7 {
+		t.Errorf("a missing key reads %v, %v; want its default", v, err)
+	}
+	for _, s := range []spec.Setting{missing, list, noSection} {
+		if err := Write(dir, s, 4); err == nil {
+			t.Errorf("%s was written", s.ID)
+		}
+	}
+	if contents(t, dir) != freeResJSON {
+		t.Error("the file changed")
+	}
+
+	for _, broken := range []string{"", "[]", "{\"Top\": 5", "{\"Top\": 5} x"} {
+		dir := fixture(t, broken)
+		if err := Write(dir, setting("t", "int", "json", "", "Top"), 6); err == nil {
+			t.Errorf("wrote to %q", broken)
+		}
+		if contents(t, dir) != broken {
+			t.Errorf("%q changed", broken)
+		}
+	}
+}

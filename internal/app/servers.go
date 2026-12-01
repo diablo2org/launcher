@@ -288,7 +288,7 @@ func (s *ServerService) DEP(ctx context.Context, id string) (core.DEP, error) {
 	return s.m.DEP(ctx, id)
 }
 
-// TurnOffDEP turns DEP off for a server's Game.exe.
+// TurnOffDEP turns DEP off for a server's exes.
 func (s *ServerService) TurnOffDEP(ctx context.Context, id string) error {
 	return logged("turn off DEP", id, s.m.TurnOffDEP(ctx, id))
 }

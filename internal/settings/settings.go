@@ -37,6 +37,11 @@ func Read(dir string, s spec.Setting) (interface{}, error) {
 		raw, found = readINI(contents, s.Target.Section, s.Target.Key)
 	case "bh":
 		raw, found = readBH(contents, s.Target.Key, s.Type == "bool")
+	case "json":
+		raw, found, err = readJSON(contents, s.Target.Section, s.Target.Key)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", s.Target.File, err)
+		}
 	default:
 		return nil, fmt.Errorf("setting %q: unknown format %q", s.ID, s.Target.Format)
 	}
@@ -75,6 +80,11 @@ func Write(dir string, s spec.Setting, value interface{}) error {
 		updated = writeINI(contents, s.Target.Section, s.Target.Key, raw)
 	case "bh":
 		updated = writeBH(contents, s.Target.Key, raw, s.Type == "bool")
+	case "json":
+		updated, err = writeJSON(contents, s.Target.Section, s.Target.Key, raw, s.Type == "string" || s.Type == "choice")
+		if err != nil {
+			return fmt.Errorf("%s: %w", s.Target.File, err)
+		}
 	default:
 		return fmt.Errorf("setting %q: unknown format %q", s.ID, s.Target.Format)
 	}

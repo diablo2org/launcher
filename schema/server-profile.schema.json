@@ -647,7 +647,8 @@
                 "format": {
                   "enum": [
                     "ini",
-                    "bh"
+                    "bh",
+                    "json"
                   ]
                 },
                 "section": {
