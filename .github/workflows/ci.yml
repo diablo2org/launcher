@@ -16,13 +16,12 @@ jobs:
   windows:
     runs-on: windows-latest
     env:
-      # Tagged releases are signed with the code signing certificate, through
-      # SSL.com's eSigner; see build/windows/sign.ps1. Each signing counts
-      # against the eSigner plan, so other builds aren't. The account's
-      # secrets only reach the steps that sign, and only when this is true.
-      # A fork's tags build unsigned: it has no eSigner account.
-      #SIGN: ${{ github.ref_type == 'tag' && github.repository == 'diablo2org/launcher' }}
-      SIGN: false
+      # Tagged releases are signed with the Certum code signing certificate,
+      # through its SimplySign cloud; see build/windows/sign.ps1. Each signing
+      # counts against the certificate's monthly allowance, so other builds
+      # aren't. The account's secrets only reach the steps that sign, and only
+      # when this is true. A fork's tags build unsigned: it has no account.
+      SIGN: ${{ github.ref_type == 'tag' && github.repository == 'diablo2org/launcher' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -99,10 +98,8 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
           LAUNCHER_SIGN: ${{ env.SIGN }}
-          ES_USERNAME: ${{ env.SIGN == 'true' && secrets.ES_USERNAME || '' }}
-          ES_PASSWORD: ${{ env.SIGN == 'true' && secrets.ES_PASSWORD || '' }}
-          ES_CREDENTIAL_ID: ${{ env.SIGN == 'true' && secrets.ES_CREDENTIAL_ID || '' }}
-          ES_TOTP_SECRET: ${{ env.SIGN == 'true' && secrets.ES_TOTP_SECRET || '' }}
+          CERTUM_EMAIL: ${{ env.SIGN == 'true' && secrets.CERTUM_EMAIL || '' }}
+          CERTUM_OTP: ${{ env.SIGN == 'true' && secrets.CERTUM_OTP || '' }}
         run: |
           $version = if ($env:REF_TYPE -eq "tag") { $env:REF_NAME } else { "" }
           if ($version) { wails3 package INSTALL_SCOPE=user VERSION=$version } else { wails3 package INSTALL_SCOPE=user }
@@ -115,10 +112,8 @@ jobs:
         if: env.SIGN == 'true'
         shell: pwsh
         env:
-          ES_USERNAME: ${{ secrets.ES_USERNAME }}
-          ES_PASSWORD: ${{ secrets.ES_PASSWORD }}
-          ES_CREDENTIAL_ID: ${{ secrets.ES_CREDENTIAL_ID }}
-          ES_TOTP_SECRET: ${{ secrets.ES_TOTP_SECRET }}
+          CERTUM_EMAIL: ${{ secrets.CERTUM_EMAIL }}
+          CERTUM_OTP: ${{ secrets.CERTUM_OTP }}
         run: ./build/windows/sign.ps1 bin/d2pack.exe
 
       # A release must never go out unsigned, or signed by anyone else: check
@@ -128,17 +123,17 @@ jobs:
         shell: pwsh
         run: |
           $files = @(Get-Item bin/launcher.exe, bin/d2pack.exe) + @(Get-ChildItem bin/*-installer.exe) + @(Get-ChildItem bin/legacy-dl/windows-*/blizzard-legacy-dl.exe)
-          $subject = $null
+          # The project's certificate, as in build/windows/sign.ps1.
+          $thumbprint = "DA2740E54A26C220E04E264FEEAAED40F8E13DD1"
           foreach ($f in $files) {
             $sig = Get-AuthenticodeSignature $f
             if ($sig.Status -ne "Valid" -or -not $sig.TimeStamperCertificate) {
               throw "$($f.Name): signature $($sig.Status)$(if (-not $sig.TimeStamperCertificate) { ', no timestamp' })"
             }
-            if ($subject -and $sig.SignerCertificate.Subject -ne $subject) {
-              throw "$($f.Name) is signed by $($sig.SignerCertificate.Subject), the others by $subject"
+            if ($sig.SignerCertificate.Thumbprint -ne $thumbprint) {
+              throw "$($f.Name) is signed with certificate $($sig.SignerCertificate.Thumbprint), not the project's $thumbprint"
             }
-            $subject = $sig.SignerCertificate.Subject
-            "{0}: signed by {1}, timestamped {2}" -f $f.Name, $sig.SignerCertificate.Subject, $sig.TimeStamperCertificate.Subject
+            "{0}: signed with {1}, timestamped {2}" -f $f.Name, $thumbprint, $sig.TimeStamperCertificate.Subject
           }
 
       - name: Checksums
