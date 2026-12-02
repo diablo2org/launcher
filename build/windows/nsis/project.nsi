@@ -82,7 +82,7 @@ ManifestDPIAware true
 # Release builds are signed: the launcher and blizzard-legacy-dl before they
 # go in, then the uninstaller and this installer as they're written. CI sets
 # LAUNCHER_SIGN on tagged builds only, as each signing counts against the
-# eSigner plan; see ../sign.ps1. An unset variable stays as the literal text, so isn't "true".
+# certificate's monthly allowance; see ../sign.ps1. An unset variable stays as the literal text, so isn't "true".
 !if "$%LAUNCHER_SIGN%" == "true"
     !define SIGN 'pwsh -NoProfile -NonInteractive -File "${__FILEDIR__}\..\sign.ps1"'
     !ifdef ARG_WAILS_AMD64_BINARY

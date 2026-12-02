@@ -239,17 +239,20 @@ cd frontend && npm install && cd ..
 
 Pushing a `v1.2.3` tag builds a release: the installer, `d2pack.exe` and
 `SHA256SUMS.txt` go on a GitHub release. Tagged builds are code signed
-through SSL.com's eSigner, so Windows names the publisher rather than
-warning about an unknown one. NSIS signs the launcher, its uninstaller and
-the installer as it builds them, and CI signs `d2pack.exe` and checks every
-signature before anything is published. Other builds aren't signed, since
-each signing counts against the eSigner plan (about four per release).
+with a Certum Open Source Code Signing certificate held in Certum's
+SimplySign cloud, so Windows names the publisher rather than warning about
+an unknown one. NSIS signs the launcher, its uninstaller and the installer
+as it builds them, and CI signs `d2pack.exe` and checks every signature, and
+that each is by the project's certificate, before anything is published.
+Other builds aren't signed, since each signing counts against the
+certificate's monthly allowance (about six per release).
 
-Signing needs four repository secrets: `ES_USERNAME` and `ES_PASSWORD` (the
-SSL.com account), `ES_CREDENTIAL_ID` (the certificate's eSigner credential)
-and `ES_TOTP_SECRET` (the eSigner authenticator-app secret).
-[`build/windows/sign.ps1`](build/windows/sign.ps1) does the signing, and can
-be run by hand on Windows with the same four set as environment variables.
+Signing needs two repository secrets: `CERTUM_EMAIL` (the SimplySign login)
+and `CERTUM_OTP` (the SimplySign authenticator seed, or the whole
+`otpauth://` line from its pairing QR code).
+[`build/windows/sign.ps1`](build/windows/sign.ps1) does the signing with
+[ssign](https://github.com/Le-Syl21/ssign), and can be run by hand on
+Windows with the same two set as environment variables.
 
 ### Local test environment
 
