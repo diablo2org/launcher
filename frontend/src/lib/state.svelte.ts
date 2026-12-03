@@ -209,10 +209,17 @@ class AppState {
   }
 
   private lastRecheck = Date.now();
+  private lastLauncherCheck = Date.now();
 
   // Checks the shown server for an update again, unless it is busy or was
   // checked within the last `minGap` milliseconds.
   private recheck(minGap: number) {
+    // The launcher's own release too, but at most every 30 minutes: GitHub
+    // allows an address 60 unsigned API calls an hour.
+    if (!this.update && Date.now() - this.lastLauncherCheck >= 30 * 60_000) {
+      this.lastLauncherCheck = Date.now();
+      ServerService.CheckForUpdate().then((r) => (this.update = r ?? this.update));
+    }
     if (Date.now() - this.lastRecheck < minGap) return;
     const d = this.selected ? this.data.get(this.selected) : undefined;
     if (!d || d.busy || d.checking) return;
