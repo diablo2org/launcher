@@ -61,8 +61,10 @@ export class ServerData {
 
   constructor(public id: string) {}
 
-  async refresh() {
-    this.checking = true;
+  // `quiet` refreshes without "checking" the launch button off, for the
+  // background rechecks.
+  async refresh(quiet = false) {
+    if (!quiet) this.checking = true;
     try {
       const [status, choices, settings] = await Promise.all([
         ServerService.Status(this.id),
@@ -73,9 +75,10 @@ export class ServerData {
       this.choices = choices;
       this.settings = settings ?? [];
     } catch (err) {
-      this.error = errorText(err);
+      // A background recheck that fails keeps what is shown; the next one tries again.
+      if (!quiet) this.error = errorText(err);
     } finally {
-      this.checking = false;
+      if (!quiet) this.checking = false;
     }
   }
 
@@ -196,6 +199,25 @@ class AppState {
       this.launcherUpdate = ev.data;
     });
     Events.On("link", () => this.checkLink());
+    // A server's update can land while the launcher sits open on it: look
+    // again when the window comes back to the front, and every few minutes.
+    window.addEventListener("focus", () => this.recheck(30_000));
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") this.recheck(30_000);
+    });
+    setInterval(() => this.recheck(0), 5 * 60_000);
+  }
+
+  private lastRecheck = Date.now();
+
+  // Checks the shown server for an update again, unless it is busy or was
+  // checked within the last `minGap` milliseconds.
+  private recheck(minGap: number) {
+    if (Date.now() - this.lastRecheck < minGap) return;
+    const d = this.selected ? this.data.get(this.selected) : undefined;
+    if (!d || d.busy || d.checking) return;
+    this.lastRecheck = Date.now();
+    d.refresh(true);
   }
 
   private linkCheck: Promise<void> = Promise.resolve();
