@@ -30,11 +30,15 @@ func newWineHost(dataDir, root string) *wine.Host {
 		PrefixDir: filepath.Join(root, "prefix"),
 		UseSystem: runtime.GOOS == "linux",
 	}
+	host := &wine.Host{TempDir: filepath.Join(root, "tmp")}
 	if w, err := logs.OpenWine(dataDir); err == nil {
 		setup.Log = w
+		// A trace needs more room than wine.log's usual limit.
+		host.OnTrace = func(on bool) { w.SetMaxSize(logs.WineSize(on)) }
 	} else {
 		slog.Warn("wine log", "err", err)
 	}
+	host.Setup = setup
 
-	return &wine.Host{Setup: setup, TempDir: filepath.Join(root, "tmp")}
+	return host
 }

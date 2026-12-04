@@ -1,14 +1,19 @@
 package wine
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
+
+	"github.com/diablo2org/launcher/internal/launch"
 )
 
 // fakeRuntime is a wine that records its arguments and, for wineboot,
@@ -199,4 +204,76 @@ func TestQuick(t *testing.T) {
 	if s.readyIn(rt, s.SystemPrefixDir()) != nil {
 		t.Error("the system prefix is ready without being set up")
 	}
+}
+
+// Wine trace changes WINEDEBUG for the games started after it is turned on,
+// and tells OnTrace, which gives wine.log room for it.
+func TestHostTrace(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in wine is a shell script")
+	}
+	dir := t.TempDir()
+	wine := filepath.Join(dir, "wine")
+	os.WriteFile(wine, []byte("#!/bin/sh\necho \"WINEDEBUG=$WINEDEBUG\"\nexit 0\n"), 0o755)
+
+	var out safeBuffer
+	var heard []bool
+	h := &Host{OnTrace: func(on bool) { heard = append(heard, on) }}
+	h.prefix = &Prefix{Dir: filepath.Join(dir, "prefix"), Runtime: &Runtime{Wine: wine}, Log: &out}
+
+	start := func() string {
+		t.Helper()
+		ended := make(chan struct{})
+		out.Reset()
+		err := h.Start(launch.Box{Exe: "Game.exe", Args: []string{"-w"}, Dir: dir, Ended: func(uint32) { close(ended) }})
+		if err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case <-ended:
+		case <-time.After(10 * time.Second):
+			t.Fatal("the box never ended")
+		}
+		return strings.TrimSpace(out.String())
+	}
+
+	if got := start(); got != "WINEDEBUG="+DefaultDebug {
+		t.Errorf("trace off by default: %q", got)
+	}
+	h.SetTrace(true)
+	if got := start(); got != "WINEDEBUG="+TraceDebug {
+		t.Errorf("trace on: %q", got)
+	}
+	h.SetTrace(false)
+	if got := start(); got != "WINEDEBUG="+DefaultDebug {
+		t.Errorf("trace off again: %q", got)
+	}
+	if !slices.Equal(heard, []bool{true, false}) {
+		t.Errorf("OnTrace heard %v", heard)
+	}
+}
+
+// safeBuffer is a buffer a Wine call's output can be written to while the
+// test reads it.
+type safeBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *safeBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *safeBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+func (b *safeBuffer) Reset() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.buf.Reset()
 }

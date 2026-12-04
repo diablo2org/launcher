@@ -56,6 +56,28 @@ func TestWineStatusNative(t *testing.T) {
 	}
 }
 
+func TestWineTrace(t *testing.T) {
+	h := newHarness(t)
+	if h.m.WineTrace() {
+		t.Fatal("Wine trace is on by default")
+	}
+	if err := h.m.SetWineTrace(true); err != nil {
+		t.Fatal(err)
+	}
+	if !h.m.WineTrace() {
+		t.Error("Wine trace didn't turn on")
+	}
+	if st, _ := h.store.Load(); !st.WineTrace {
+		t.Error("the setting wasn't saved")
+	}
+	if err := h.m.SetWineTrace(false); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := h.store.Load(); st.WineTrace {
+		t.Error("turning it off wasn't saved")
+	}
+}
+
 func TestTurnOffConflicts(t *testing.T) {
 	p := rendererProfile()
 	tests := []struct {

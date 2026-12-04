@@ -34,6 +34,10 @@ type State struct {
 	// (those with an authd login). They're sent unless the player turns
 	// them off.
 	CrashReportsOff bool `json:"crashReportsOff,omitempty"`
+	// WineTrace has games under Wine log their DLL loads, faults and
+	// threads to wine.log, for troubleshooting. Off unless the player turns
+	// it on.
+	WineTrace bool `json:"wineTrace,omitempty"`
 }
 
 // Server is what the launcher remembers about one server.

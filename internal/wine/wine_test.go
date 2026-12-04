@@ -164,6 +164,15 @@ func TestEnv(t *testing.T) {
 	if env := Env(nil, "/p", "+relay"); !slices.Contains(env, "WINEDEBUG=+relay") || !slices.Contains(env, "WINEDLLOVERRIDES=mscoree,mshtml=") {
 		t.Errorf("Env with a debug setting = %q", env)
 	}
+
+	// Trace keeps the error lines and still drops the player's own WINEDEBUG.
+	env = Env(parent, "/data/prefix", TraceDebug)
+	if want := "WINEDEBUG=-all,err+all,+seh,+loaddll,+module,+process,+thread,+timestamp"; !slices.Contains(env, want) {
+		t.Errorf("Env with trace = %q, want %s", env, want)
+	}
+	if slices.Contains(env, "WINEDEBUG=+all") || slices.Contains(env, "WINEARCH=win32") {
+		t.Errorf("Env with trace kept the player's Wine variables: %q", env)
+	}
 }
 
 func TestVersions(t *testing.T) {

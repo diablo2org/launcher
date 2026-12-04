@@ -149,6 +149,12 @@ under **Settings → General → Send crash reports to the server**. *Logs* open
 - Windows: `%LOCALAPPDATA%\diablo2org\launcher\logs\launcher.log`
 - macOS: `~/Library/Caches/diablo2org/launcher/logs/launcher.log`
 - Linux: `~/.cache/diablo2org/launcher/logs/launcher.log`
+
+On macOS and Linux, Wine's output goes to `wine.log` in the same folder. If
+the game hangs under Wine and `wine.log` is empty, turn on **Settings →
+General → Wine trace (for troubleshooting)**, start the game again, then
+make a bug report: `wine.log` then shows the DLLs it loaded and where it
+stopped. Turn it off afterwards, as it slows the game.
 </details>
 
 <details>

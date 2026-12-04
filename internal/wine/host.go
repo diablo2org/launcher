@@ -24,9 +24,36 @@ type Host struct {
 	Setup Setup
 	// TempDir holds files passed to Wine programs, such as .reg files.
 	TempDir string
+	// OnTrace, if set, hears SetTrace's choice, such as to give wine.log
+	// room for a trace.
+	OnTrace func(on bool)
 
 	mu     sync.Mutex
 	prefix *Prefix
+	trace  bool
+}
+
+// SetTrace turns Wine trace on or off for the games started from now on:
+// they run with TraceDebug rather than the prefix's own WINEDEBUG.
+func (h *Host) SetTrace(on bool) {
+	h.mu.Lock()
+	h.trace = on
+	h.mu.Unlock()
+
+	if h.OnTrace != nil {
+		h.OnTrace(on)
+	}
+}
+
+// debug is WINEDEBUG for a game started now in p.
+func (h *Host) debug(p *Prefix) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	if h.trace {
+		return TraceDebug
+	}
+	return p.Debug
 }
 
 // Prefix is the ready prefix, or ErrNotReady.
@@ -108,7 +135,7 @@ func (h *Host) Start(b launch.Box) error {
 	cmd.Dir = b.Dir
 	// Wine hands the environment on to the game: an inherited D2UP_* login
 	// never reaches it, and the box's own login, if any, comes last.
-	cmd.Env = append(launch.WithoutD2UP(p.Env(overrides...)), b.Env...)
+	cmd.Env = append(launch.WithoutD2UP(Env(os.Environ(), p.Dir, h.debug(p), overrides...)), b.Env...)
 	cmd.Stdout, cmd.Stderr = p.log(), p.log()
 	cmd.WaitDelay = waitDelay
 	detach(cmd)

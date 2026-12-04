@@ -347,6 +347,17 @@ func (s *ServerService) SetCrashReports(on bool) error {
 	return s.m.SetCrashReports(on)
 }
 
+// WineTrace reports whether games under Wine log a trace to wine.log.
+func (s *ServerService) WineTrace() bool {
+	return s.m.WineTrace()
+}
+
+// SetWineTrace turns Wine trace on or off, from the next launch.
+func (s *ServerService) SetWineTrace(on bool) error {
+	slog.Info("wine trace", "on", on)
+	return s.m.SetWineTrace(on)
+}
+
 // Version is the launcher's version, shown in the corner.
 func (s *ServerService) Version() string {
 	return Version

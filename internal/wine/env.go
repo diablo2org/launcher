@@ -10,6 +10,13 @@ import (
 // that won't load), so wine.log can say why a game closed.
 const DefaultDebug = "-all,err+all"
 
+// TraceDebug is WINEDEBUG with Wine trace on, for a game that hangs with
+// nothing in wine.log: on top of DefaultDebug, every exception and how it
+// was handled (seh), each DLL loaded or unloaded (loaddll, module), process
+// and thread starts and ends (process, thread), and the time on every line
+// (timestamp), so the last lines show where it stopped.
+const TraceDebug = DefaultDebug + ",+seh,+loaddll,+module,+process,+thread,+timestamp"
+
 // baseOverrides stops Wine offering to install Mono and Gecko: neither is
 // needed by the game, and the prompts would appear on first run.
 const baseOverrides = "mscoree,mshtml="

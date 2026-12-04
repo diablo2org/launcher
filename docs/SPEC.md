@@ -682,6 +682,10 @@ The game runs under Wine, in a prefix of the launcher's own (section 10):
   pinned amd64 build. Play opens a setup page when Wine isn't ready.
 - **Starting a box.** `wine <exe> <flags>` from the server folder, with
   `WINEDEBUG=-all,err+all` (errors only) and `WINEDLLOVERRIDES=mscoree,mshtml=`.
+  With **Wine trace** on in the launcher's settings (off by default), for a
+  game that hangs with nothing logged, `WINEDEBUG` is
+  `-all,err+all,+seh,+loaddll,+module,+process,+thread,+timestamp` and
+  `wine.log` starts a new file at 32 MiB rather than 1 MiB.
 - **Renderer.** A `d2gl` component is on by default where the player hasn't
   chosen. In DirectDraw mode it gets `ddraw=n,b`; in Glide mode (`-3dfx`) the
   game loads its `glide3x.dll` itself. With no d2gl on, the game runs

@@ -1124,8 +1124,14 @@ func (m *Manager) Play(ctx context.Context, id string) error {
 	if base == "" {
 		return errors.New("choose your Diablo II folder first")
 	}
-	if h := m.wineHost(); h != nil && !h.Ready(ctx) {
+	h := m.wineHost()
+	if h != nil && !h.Ready(ctx) {
 		return ErrWineNotReady
+	}
+	if h != nil {
+		trace := m.WineTrace()
+		h.SetTrace(trace)
+		slog.Info("play", "server", id, "wineTrace", trace)
 	}
 
 	m.mu.Lock()

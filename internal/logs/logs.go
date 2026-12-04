@@ -31,7 +31,19 @@ const (
 const (
 	maxSize = 1 << 20
 	keep    = 3
+	// wineTraceSize is wine.log's limit while Wine trace is on: a trace of
+	// one game start can run to many megabytes.
+	wineTraceSize = 32 << 20
 )
+
+// WineSize is the size that starts a new wine.log, with Wine trace on or
+// off.
+func WineSize(trace bool) int64 {
+	if trace {
+		return wineTraceSize
+	}
+	return maxSize
+}
 
 // Dir is the logs folder inside a data folder.
 func Dir(dataDir string) string {
@@ -181,6 +193,14 @@ func (w *Writer) rotate() error {
 	}
 
 	return shiftErr
+}
+
+// SetMaxSize changes the size that starts a new file, from the next entry.
+func (w *Writer) SetMaxSize(n int64) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	w.maxSize, w.limit = n, n
 }
 
 // Close closes the file.

@@ -42,6 +42,8 @@
   ServerService.LaunchDelay().then((ms) => (delay = ms));
   let crashReports = $state(true);
   ServerService.CrashReports().then((on) => (crashReports = on));
+  let wineTrace = $state(false);
+  ServerService.WineTrace().then((on) => (wineTrace = on));
 
   async function run(action: () => Promise<unknown>) {
     verifyResult = "";
@@ -415,6 +417,24 @@
             }}
           />
         </div>
+
+        {#if app.overview?.wine?.needed}
+          <div class="flex items-center gap-4 border-b border-line py-4">
+            {@render row(
+              "Wine trace (for troubleshooting)",
+              "If Diablo II hangs under Wine, turn this on, start the game again, then make a bug report: wine.log will show the DLLs it loaded and where it stopped. It slows the game and fills the log, so turn it off afterwards.",
+              false,
+            )}
+            <Toggle
+              label="Wine trace (for troubleshooting)"
+              checked={wineTrace}
+              onchange={async (on) => {
+                await run(() => ServerService.SetWineTrace(on));
+                wineTrace = await ServerService.WineTrace();
+              }}
+            />
+          </div>
+        {/if}
 
         <div class="flex items-center gap-4 border-b border-line py-4">
           {@render row("Profile checker", "For server teams: check a server profile against the specification.", false)}

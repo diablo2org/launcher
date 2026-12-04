@@ -54,6 +54,21 @@ func (m *Manager) InstallRosetta(ctx context.Context) error {
 	return wine.InstallRosetta(ctx)
 }
 
+// WineTrace reports whether games under Wine log a trace to wine.log.
+func (m *Manager) WineTrace() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.state.WineTrace
+}
+
+// SetWineTrace turns Wine trace on or off, from the next launch.
+func (m *Manager) SetWineTrace(on bool) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.state.WineTrace = on
+	return m.save()
+}
+
 func (m *Manager) wineHost() *wine.Host {
 	m.mu.Lock()
 	defer m.mu.Unlock()

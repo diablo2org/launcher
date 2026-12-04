@@ -66,6 +66,39 @@ func TestWriterAppends(t *testing.T) {
 	}
 }
 
+// Wine trace raises wine.log's limit, and turning it off puts it back.
+func TestWriterSetMaxSize(t *testing.T) {
+	if WineSize(false) != maxSize || WineSize(true) != 32<<20 {
+		t.Errorf("WineSize = %d, %d", WineSize(false), WineSize(true))
+	}
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "wine.log")
+	w, err := Open(path, 100, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+
+	line := strings.Repeat("x", 39) + "\n" // 40 bytes
+	w.SetMaxSize(1000)
+	for i := 0; i < 10; i++ {
+		w.Write([]byte(line))
+	}
+	if _, err := os.Stat(Old(path, 1)); err == nil {
+		t.Error("rotated below the raised limit")
+	}
+
+	w.SetMaxSize(100)
+	w.Write([]byte(line))
+	if info, err := os.Stat(path); err != nil || info.Size() != 40 {
+		t.Errorf("not rotated after the limit came back down: %v", err)
+	}
+	if info, err := os.Stat(Old(path, 1)); err != nil || info.Size() != 400 {
+		t.Errorf("the trace wasn't kept as the old file: %v", err)
+	}
+}
+
 func TestOld(t *testing.T) {
 	for n, want := range map[int]string{0: "a/launcher.log", 1: "a/launcher.1.log", 3: "a/launcher.3.log"} {
 		if got := Old("a/launcher.log", n); got != want {
