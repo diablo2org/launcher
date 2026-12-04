@@ -153,7 +153,7 @@ func TestEnv(t *testing.T) {
 	want := []string{
 		"HOME=/home/p", "PATH=/usr/bin",
 		"WINEPREFIX=/data/prefix",
-		"WINEDEBUG=-all",
+		"WINEDEBUG=-all,err+all",
 		"WINEDLLOVERRIDES=mscoree,mshtml=;ddraw=n,b",
 		"MVK_CONFIG_LOG_LEVEL=0",
 	}

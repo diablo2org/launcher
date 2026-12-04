@@ -5,8 +5,10 @@ import (
 	"strings"
 )
 
-// DefaultDebug turns off Wine's debug channels, which are noisy and slow.
-const DefaultDebug = "-all"
+// DefaultDebug turns off Wine's trace, fixme and warning output, which is
+// noisy and slow, but keeps its error lines (an unhandled exception, a DLL
+// that won't load), so wine.log can say why a game closed.
+const DefaultDebug = "-all,err+all"
 
 // baseOverrides stops Wine offering to install Mono and Gecko: neither is
 // needed by the game, and the prompts would appear on first run.
