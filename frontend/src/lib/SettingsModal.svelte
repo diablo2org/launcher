@@ -30,9 +30,8 @@
 
   const gameSettings = $derived(groups.find(([n]) => n === "Game")?.[1] ?? []);
   const tabs = $derived(["General", ...(profile ? ["Game", ...groups.map(([n]) => n).filter((n) => n !== "Game")] : [])]);
-  // Opens on the server's game options, or the tab it was opened for; falls
-  // back to General without one.
-  let tab = $state(app.settingsTab || "Game");
+  // Opens on General, or the tab it was opened for (asked by Meanski).
+  let tab = $state(app.settingsTab || "General");
   app.settingsTab = "";
   $effect(() => {
     if (!tabs.includes(tab)) tab = "General";

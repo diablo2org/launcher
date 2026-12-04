@@ -33,7 +33,7 @@
 
 <div class="h-full overflow-y-auto px-10 pt-6 pb-10">
   <p class="max-w-2xl text-[13px] text-body">
-    Pin up to three servers to keep them in the bar on the left. Switch between them with a click or Ctrl+1, 2 and 3.
+    Pin up to three servers to keep them in the bar on the left. Switch between them with a click or Ctrl+1, 2 and 3, and drag their icons to reorder them.
   </p>
 
   {#if app.overview?.error}
