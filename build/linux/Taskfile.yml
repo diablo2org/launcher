@@ -137,7 +137,8 @@ tasks:
     desc: |
       wails3 generate appimage packs only the launcher, so the AppImage is
       unpacked, legacy-dl and its licence added to usr/bin, and packed again
-      with a pinned appimagetool.
+      with a pinned appimagetool. While it is unpacked, the bundled WebKit is
+      pointed at its own helper processes (see the step below).
     internal: true
     deps:
       - task: common:fetch:legacy-dl
@@ -159,6 +160,20 @@ tasks:
         "$image" --appimage-extract >/dev/null
         install -m 755 "{{.ROOT_DIR}}/{{.BIN_DIR}}/legacy-dl/linux-amd64/blizzard-legacy-dl" squashfs-root/usr/bin/blizzard-legacy-dl
         install -D -m 644 "{{.ROOT_DIR}}/{{.BIN_DIR}}/legacy-dl/LICENSE.txt" squashfs-root/usr/share/doc/launcher/blizzard-legacy-dl-LICENSE.txt
+        # The bundled libwebkitgtk looks for WebKitNetworkProcess and
+        # WebKitWebProcess at the build machine's absolute path,
+        # /usr/lib/x86_64-linux-gnu/webkitgtk-6.0, which only Debian and
+        # Ubuntu have (and only with WebKitGTK installed); elsewhere the
+        # launcher dies before its window opens. AppRun starts the launcher
+        # in $APPDIR/usr, so the same-length relative path ././/lib/... finds
+        # the helpers bundled in the AppImage.
+        lib=squashfs-root/usr/lib/libwebkitgtk-6.0.so.4
+        size=$(stat -c %s "$lib")
+        sed -i 's|/usr/lib/x86_64-linux-gnu/webkitgtk-6.0|././/lib/x86_64-linux-gnu/webkitgtk-6.0|g' "$lib"
+        test "$(stat -c %s "$lib")" = "$size"
+        if grep -q -a /usr/lib/x86_64-linux-gnu/webkitgtk-6.0 "$lib"; then echo "WebKit helper path not patched" >&2; exit 1; fi
+        test -x squashfs-root/usr/lib/x86_64-linux-gnu/webkitgtk-6.0/WebKitNetworkProcess
+        test -x squashfs-root/usr/lib/x86_64-linux-gnu/webkitgtk-6.0/WebKitWebProcess
         ARCH=x86_64 "./$tool" --appimage-extract-and-run --no-appstream squashfs-root "$image"
         rm -rf squashfs-root
     vars:
