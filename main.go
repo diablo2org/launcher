@@ -76,6 +76,15 @@ func main() {
 		os.Exit(fsperm.RunElevated(os.Args[2:]))
 	}
 
+	// In the AppImage, WebKit finds its bundled helpers through a relative
+	// path (build/linux/Taskfile.yml), and its bubblewrap sandbox can't mount
+	// a relative path ("bwrap: Can't create file ././/lib/..."), so the
+	// window never opens. The webview shows only the launcher's own bundled
+	// pages, so it runs without that sandbox there.
+	if runtime.GOOS == "linux" && os.Getenv("APPIMAGE") != "" {
+		os.Setenv("WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS", "1")
+	}
+
 	dataDir := os.Getenv(envData)
 	if dataDir == "" {
 		dir, err := store.DefaultDir()
