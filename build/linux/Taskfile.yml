@@ -172,8 +172,8 @@ tasks:
         sed -i 's|/usr/lib/x86_64-linux-gnu/webkitgtk-6.0|././/lib/x86_64-linux-gnu/webkitgtk-6.0|g' "$lib"
         test "$(stat -c %s "$lib")" = "$size"
         if grep -q -a /usr/lib/x86_64-linux-gnu/webkitgtk-6.0 "$lib"; then echo "WebKit helper path not patched" >&2; exit 1; fi
-        test -x squashfs-root/usr/lib/x86_64-linux-gnu/webkitgtk-6.0/WebKitNetworkProcess
-        test -x squashfs-root/usr/lib/x86_64-linux-gnu/webkitgtk-6.0/WebKitWebProcess
+        # The AppImage tooling copies the helpers without their execute bit.
+        chmod 755 squashfs-root/usr/lib/x86_64-linux-gnu/webkitgtk-6.0/WebKitNetworkProcess squashfs-root/usr/lib/x86_64-linux-gnu/webkitgtk-6.0/WebKitWebProcess
         ARCH=x86_64 "./$tool" --appimage-extract-and-run --no-appstream squashfs-root "$image"
         rm -rf squashfs-root
     vars:
