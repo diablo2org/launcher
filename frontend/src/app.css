@@ -29,6 +29,13 @@
   --font-mono: "Cascadia Mono", Consolas, monospace;
 }
 
+/* Native controls (select boxes, their arrows, scrollbars) are drawn by the
+   webview, not by our CSS; on WebKitGTK a select kept its light look under
+   our light text, which made it unreadable. The page is dark, so say so. */
+html {
+  color-scheme: dark;
+}
+
 html,
 body {
   height: 100%;
