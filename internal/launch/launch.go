@@ -217,20 +217,18 @@ type Running struct {
 // as under Wine, so Play starts every box as it always has.
 var ErrRunningUnknown = errors.New("can't tell which boxes are running")
 
-// AllRunningError is a Play with every box the player chose still running,
+// AllRunningError is a Play with as many boxes running as the server allows,
 // so nothing was started.
 type AllRunningError struct {
-	Running, Chosen int
+	// Running is how many were found; Limit is the most the server allows.
+	Running, Limit int
 }
 
 func (e *AllRunningError) Error() string {
-	switch {
-	case e.Chosen == 1 && e.Running == 1:
+	if e.Limit <= 1 {
 		return "The game is already running."
-	case e.Running == e.Chosen:
-		return fmt.Sprintf("All %d boxes are running.", e.Chosen)
 	}
-	return fmt.Sprintf("%d boxes are already running, and you chose %d.", e.Running, e.Chosen)
+	return fmt.Sprintf("All %d boxes are running.", e.Limit)
 }
 
 // Launcher starts servers one at a time. Battle.net settings are global, so
@@ -273,16 +271,25 @@ func exeKey(exe string) string {
 	return strings.ToLower(filepath.Clean(exe))
 }
 
-// missingBoxes is the box indices, in order, to start so that n run, given
-// the ids of the processes running and the box index of those this launcher
-// started. Boxes running that it didn't start are taken to be the lowest
-// free indices, so the main box first.
-func missingBoxes(n int, running []int, started map[int]int) []int {
-	taken := make([]bool, n)
+// missingBoxes is the box indices, in order, to start given the ids of the
+// processes running and the box index of those this launcher started: enough
+// that n run, or with n or more running one more, never past limit boxes.
+// Boxes running that it didn't start are taken to be the lowest free
+// indices, so the main box first, and new boxes take the lowest left.
+func missingBoxes(n, limit int, running []int, started map[int]int) []int {
+	if limit < n {
+		limit = n
+	}
+	want := n - len(running)
+	if want < 1 {
+		want = 1
+	}
+
+	taken := make([]bool, limit)
 	unknown := 0
 	for _, pid := range running {
 		i, ok := started[pid]
-		if !ok || i < 0 || i >= n || taken[i] {
+		if !ok || i < 0 || i >= limit || taken[i] {
 			unknown++
 			continue
 		}
@@ -291,6 +298,9 @@ func missingBoxes(n int, running []int, started map[int]int) []int {
 
 	var missing []int
 	for i := range taken {
+		if len(missing) == want {
+			break
+		}
 		if taken[i] {
 			continue
 		}
@@ -303,10 +313,11 @@ func missingBoxes(n int, running []int, started map[int]int) []int {
 	return missing
 }
 
-// toStart is the boxes of boxes to start, by index: those not running, or
-// all of them when the running ones can't be told. It forgets started
-// processes that have since closed. l.mu is held.
-func (l *Launcher) toStart(exe string, n int) ([]int, error) {
+// toStart is the boxes to start, by index, of the n the player chose and the
+// server's limit: the missing ones, or one more when all n run, or all n when
+// the running ones can't be told. It forgets started processes that have
+// since closed. l.mu is held.
+func (l *Launcher) toStart(exe string, n, limit int) ([]int, error) {
 	all := make([]int, n)
 	for i := range all {
 		all[i] = i
@@ -344,11 +355,11 @@ func (l *Launcher) toStart(exe string, n int) ([]int, error) {
 		}
 	}
 
-	missing := missingBoxes(n, running, l.started[key])
+	missing := missingBoxes(n, limit, running, l.started[key])
 	if len(missing) == 0 {
-		return nil, &AllRunningError{Running: len(running), Chosen: n}
+		return nil, &AllRunningError{Running: len(running), Limit: limit}
 	}
-	slog.Info("play", "exe", exe, "chosen", n, "running", len(running), "unreadable", len(found.Unreadable), "known", len(l.started[key]), "starting", len(missing))
+	slog.Info("play", "exe", exe, "chosen", n, "limit", limit, "running", len(running), "unreadable", len(found.Unreadable), "known", len(l.started[key]), "starting", missing)
 	return missing, nil
 }
 
@@ -376,9 +387,18 @@ func sleepCtx(ctx context.Context, d time.Duration) error {
 // Launch points Battle.net at the server and starts its boxes, waiting delay
 // between each so the game's own startup reads of the registry don't overlap.
 // Boxes still running from before aren't started again: only the missing
-// ones are, and with none missing it's an AllRunningError.
+// ones are. With all the chosen boxes running it starts one more, up to the
+// profile's limit, and with that many running it's an AllRunningError.
 func (l *Launcher) Launch(ctx context.Context, base, serverDir string, p *spec.Profile, c Choices, delay time.Duration) error {
-	boxes, err := Boxes(serverDir, p, c)
+	chosen, err := Boxes(serverDir, p, c)
+	if err != nil {
+		return err
+	}
+	// Every box the profile allows, so one past the chosen count gets its
+	// own index (a loader's d2gl profile, its own login and crash watch).
+	all := c
+	all.Instances = p.Launch.InstanceLimit()
+	boxes, err := Boxes(serverDir, p, all)
 	if err != nil {
 		return err
 	}
@@ -390,7 +410,7 @@ func (l *Launcher) Launch(ctx context.Context, base, serverDir string, p *spec.P
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	indices, err := l.toStart(boxes[0].Exe, len(boxes))
+	indices, err := l.toStart(boxes[0].Exe, len(chosen), len(boxes))
 	if err != nil {
 		return err
 	}

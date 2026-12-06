@@ -611,7 +611,7 @@
 
         {#if maxBoxes > 1}
           <div class="flex items-center gap-4 border-b border-line py-4">
-            {@render row("Boxes to launch", `How many copies of ${profile.name} start when you press Play.`, false)}
+            {@render row("Boxes to launch", app.overview?.wine?.needed ? `How many copies of ${profile.name} start when you press Play.` : `How many copies of ${profile.name} start when you first press Play. Each later Play adds one more, up to ${maxBoxes}.`, false)}
             <select
               class="h-8 w-20 rounded-[3px] border border-edge bg-panel px-2 text-[12px]"
               aria-label="Boxes to launch"

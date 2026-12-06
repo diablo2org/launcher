@@ -402,24 +402,30 @@ func TestWithoutD2UP(t *testing.T) {
 
 func TestMissingBoxes(t *testing.T) {
 	tests := []struct {
-		name    string
-		n       int
-		running []int
-		started map[int]int
-		want    []int
+		name     string
+		n, limit int
+		running  []int
+		started  map[int]int
+		want     []int
 	}{
-		{"none running", 4, nil, nil, []int{0, 1, 2, 3}},
-		{"a loader died", 4, []int{10, 11, 13}, map[int]int{10: 0, 11: 1, 12: 2, 13: 3}, []int{2}},
-		{"the main box died", 4, []int{11, 12, 13}, map[int]int{10: 0, 11: 1, 12: 2, 13: 3}, []int{0}},
-		{"unknown boxes take the lowest", 4, []int{50, 51}, nil, []int{2, 3}},
-		{"known and unknown", 4, []int{11, 50}, map[int]int{11: 1}, []int{2, 3}},
-		{"known index past the count", 2, []int{13}, map[int]int{13: 3}, []int{1}},
-		{"all running", 4, []int{10, 11, 12, 13}, map[int]int{10: 0, 11: 1, 12: 2, 13: 3}, nil},
-		{"all running, unknown", 2, []int{50, 51}, nil, nil},
-		{"more running than chosen", 2, []int{50, 51, 52}, nil, nil},
+		{"none running", 4, 4, nil, nil, []int{0, 1, 2, 3}},
+		{"a loader died", 4, 4, []int{10, 11, 13}, map[int]int{10: 0, 11: 1, 12: 2, 13: 3}, []int{2}},
+		{"the main box died", 4, 4, []int{11, 12, 13}, map[int]int{10: 0, 11: 1, 12: 2, 13: 3}, []int{0}},
+		{"unknown boxes take the lowest", 4, 4, []int{50, 51}, nil, []int{2, 3}},
+		{"known and unknown", 4, 4, []int{11, 50}, map[int]int{11: 1}, []int{2, 3}},
+		{"known index past the count", 2, 4, []int{13}, map[int]int{13: 3}, []int{0}},
+		{"known index past the limit", 2, 2, []int{13}, map[int]int{13: 3}, []int{1}},
+		{"all running at the limit", 4, 4, []int{10, 11, 12, 13}, map[int]int{10: 0, 11: 1, 12: 2, 13: 3}, nil},
+		{"all chosen running: one more", 2, 4, []int{10, 11}, map[int]int{10: 0, 11: 1}, []int{2}},
+		{"all chosen running, unknown: one more", 2, 4, []int{50, 51}, nil, []int{2}},
+		{"one more takes the lowest free", 1, 4, []int{10, 12}, map[int]int{10: 0, 12: 2}, []int{1}},
+		{"one more after the extra", 2, 4, []int{10, 11, 12}, map[int]int{10: 0, 11: 1, 12: 2}, []int{3}},
+		{"more running than chosen", 2, 4, []int{50, 51, 52}, nil, []int{3}},
+		{"more running than the limit", 2, 3, []int{50, 51, 52, 53}, nil, nil},
+		{"one box at the limit", 1, 1, []int{10}, map[int]int{10: 0}, nil},
 	}
 	for _, tt := range tests {
-		if got := missingBoxes(tt.n, tt.running, tt.started); !reflect.DeepEqual(got, tt.want) {
+		if got := missingBoxes(tt.n, tt.limit, tt.running, tt.started); !reflect.DeepEqual(got, tt.want) {
 			t.Errorf("%s: missingBoxes = %v, want %v", tt.name, got, tt.want)
 		}
 	}
@@ -484,13 +490,27 @@ func TestLaunchTopsUp(t *testing.T) {
 		t.Errorf("logged in boxes %v, want [0]", asked)
 	}
 
-	// All running: nothing starts and the registry is left alone.
+	// All 3 chosen running: one more starts, as a loader, box 4.
 	procs.pids = []int{102, 103, 104}
+	started, slept, asked = nil, 0, nil
+	if err := l.Launch(context.Background(), base, server, p, c, time.Second); err != nil {
+		t.Fatal(err)
+	}
+	if len(started) != 1 || slept != 0 || !strings.Contains(strings.Join(started[0].Args, " "), "-config loader") {
+		t.Fatalf("started %+v with %d waits", started, slept)
+	}
+	if !reflect.DeepEqual(asked, []int{3}) {
+		t.Errorf("logged in boxes %v, want [3]", asked)
+	}
+
+	// All 4 the profile allows running: nothing starts and the registry is
+	// left alone.
+	procs.pids = []int{102, 103, 104, 105}
 	started = nil
 	reg.strings = map[string]string{}
 	err := l.Launch(context.Background(), base, server, p, c, time.Second)
 	var all *AllRunningError
-	if !errors.As(err, &all) || err.Error() != "All 3 boxes are running." {
+	if !errors.As(err, &all) || err.Error() != "All 4 boxes are running." {
 		t.Fatalf("err = %v, want all running", err)
 	}
 	if len(started) != 0 || len(reg.strings) != 0 {
@@ -501,6 +521,24 @@ func TestLaunchTopsUp(t *testing.T) {
 	procs.err = ErrRunningUnknown
 	if err := l.Launch(context.Background(), base, server, p, c, time.Second); err != nil || len(started) != 3 {
 		t.Errorf("err %v, started %d boxes", err, len(started))
+	}
+}
+
+// A server that allows one box says so plainly once it's running.
+func TestLaunchOneBoxRunning(t *testing.T) {
+	base := t.TempDir()
+	server := filepath.Join(base, "slashdiablo")
+	os.MkdirAll(server, 0o755)
+	os.WriteFile(filepath.Join(server, "Game.exe"), []byte("exe"), 0o644)
+
+	p := profile()
+	p.Launch.MaxInstances = 1
+	l := New(&fakeRegistry{strings: map[string]string{}}, func(Box) error { t.Error("started a box"); return nil })
+	l.SetProcesses(&fakeProcesses{pids: []int{7}})
+
+	err := l.Launch(context.Background(), base, server, p, Choices{Instances: 1}, 0)
+	if err == nil || err.Error() != "The game is already running." {
+		t.Errorf("err = %v, want already running", err)
 	}
 }
 
