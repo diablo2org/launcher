@@ -224,6 +224,14 @@ func main() {
 		},
 	})
 
+	// Where the desktop would draw its own title bar anyway, the window keeps
+	// it and the top bar leaves out its minimise, maximise and close.
+	sysFrame := runtime.GOOS == "linux" && kwinDecorates(os.Getenv)
+	startURL := "/"
+	if sysFrame {
+		startURL = "/?frame=system"
+	}
+
 	window = a.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title: "D2 Launcher",
 		// The old launcher's 1024x600, plus the server rail.
@@ -232,12 +240,12 @@ func main() {
 		MinWidth:  1000,
 		MinHeight: 600,
 		// The top bar draws its own controls and drags the window.
-		Frameless:        true,
+		Frameless:        !sysFrame,
 		BackgroundColour: application.NewRGB(10, 10, 13),
 		// The top bar is a native title bar (CSS app-region), so Windows
 		// gives it double-click to maximise, the window menu and snapping.
 		Windows: application.WindowsWindow{NonClientRegionSupport: true},
-		URL:     "/",
+		URL:     startURL,
 	})
 
 	// A link the launcher was started with waits for the frontend to load.
@@ -253,6 +261,32 @@ func main() {
 	if err := a.Run(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// kwinDecorates reports whether KDE's KWin will draw its title bar on a
+// frameless window: on a Plasma Wayland session where GTK talks Wayland.
+// GTK 4.14 and older (what the AppImage bundles, built on Ubuntu 24.04)
+// announce server-side decorations to KWin for an undecorated window
+// (gtk/gtkwindow.c, gtk_window_realize: announce_ssd unless client
+// decorated), so KWin adds its frame and the window had two sets of
+// buttons. GTK 4.16 fixed that; before it, GTK has no public call to undo
+// the announcement. Under X11, KWin honours GTK's no-decorations hint, and GNOME
+// never draws server-side frames, so they keep the frameless window.
+func kwinDecorates(getenv func(string) string) bool {
+	if getenv("WAYLAND_DISPLAY") == "" && getenv("XDG_SESSION_TYPE") != "wayland" {
+		return false
+	}
+	// GDK_BACKEND is a list of backends to try in order; GTK talks Wayland
+	// unless another backend comes first.
+	if b := strings.TrimSpace(strings.Split(getenv("GDK_BACKEND"), ",")[0]); b != "" && b != "wayland" && b != "*" {
+		return false
+	}
+	for _, d := range strings.Split(getenv("XDG_CURRENT_DESKTOP"), ":") {
+		if strings.EqualFold(strings.TrimSpace(d), "KDE") {
+			return true
+		}
+	}
+	return false
 }
 
 // instanceID names the running launcher for single-instance. A test run with

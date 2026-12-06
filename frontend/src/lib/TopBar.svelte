@@ -13,6 +13,11 @@
 
   const onServer = $derived(app.page === "launch" || app.page === "ladder");
 
+  // Where the desktop draws its own title bar (KDE Plasma on Wayland, see
+  // kwinDecorates in main.go), its buttons are the window's, so the bar
+  // leaves out its own.
+  const systemFrame = new URLSearchParams(location.search).get("frame") === "system";
+
   // Kept in step however the window changes: this button, double-clicking
   // the bar, snapping, or Windows+Up.
   // Replies can arrive out of order, so only the newest request's counts.
@@ -106,20 +111,22 @@
       <Icon name="gear" size={17} />
     </button>
 
-    <span class="mx-2 h-5 w-px bg-line" aria-hidden="true"></span>
+    {#if !systemFrame}
+      <span class="mx-2 h-5 w-px bg-line" aria-hidden="true"></span>
 
-    <button class="flex h-9 w-9 items-center justify-center rounded-[3px] text-muted hover:bg-white/5 hover:text-title" aria-label="Minimise" onclick={() => Window.Minimise()}>
-      <Icon name="min" size={15} />
-    </button>
-    <button
-      class="flex h-9 w-9 items-center justify-center rounded-[3px] text-muted hover:bg-white/5 hover:text-title"
-      aria-label={maximised ? "Restore" : "Maximise"}
-      onclick={toggleMaximised}
-    >
-      <Icon name={maximised ? "restore" : "max"} size={15} />
-    </button>
-    <button class="flex h-9 w-9 items-center justify-center rounded-[3px] text-muted hover:bg-bad/20 hover:text-bad" aria-label="Close" onclick={() => Window.Close()}>
-      <Icon name="close" size={15} />
-    </button>
+      <button class="flex h-9 w-9 items-center justify-center rounded-[3px] text-muted hover:bg-white/5 hover:text-title" aria-label="Minimise" onclick={() => Window.Minimise()}>
+        <Icon name="min" size={15} />
+      </button>
+      <button
+        class="flex h-9 w-9 items-center justify-center rounded-[3px] text-muted hover:bg-white/5 hover:text-title"
+        aria-label={maximised ? "Restore" : "Maximise"}
+        onclick={toggleMaximised}
+      >
+        <Icon name={maximised ? "restore" : "max"} size={15} />
+      </button>
+      <button class="flex h-9 w-9 items-center justify-center rounded-[3px] text-muted hover:bg-bad/20 hover:text-bad" aria-label="Close" onclick={() => Window.Close()}>
+        <Icon name="close" size={15} />
+      </button>
+    {/if}
   </div>
 </header>
