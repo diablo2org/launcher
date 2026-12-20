@@ -1,13 +1,18 @@
-//go:build !windows
+//go:build !windows && !linux
 
 package d2r
 
-// registryInstalls finds nothing outside Windows, where D2R doesn't run.
-func registryInstalls() []string {
+// systemInstalls finds nothing on macOS, where D2R clients don't run.
+func systemInstalls() []string {
 	return nil
 }
 
-// steamRoots finds nothing outside Windows.
+// steamRoots finds nothing on macOS.
 func steamRoots() []string {
+	return nil
+}
+
+// systemPrefixes finds nothing on macOS.
+func systemPrefixes() []string {
 	return nil
 }

@@ -13,8 +13,8 @@
   const profile = $derived(info.profile);
   const status = $derived(data.status);
 
-  // Blocked with nothing the player can do here: only a D2R client off
-  // Windows (every other block comes with a fix).
+  // Blocked with nothing the player can do here: only a D2R client on macOS
+  // (every other block comes with a fix).
   const unplayable = $derived(!!status?.blocked && !status.fix);
 
   const percent = $derived(data.progress && data.progress.total > 0 ? Math.min(100, (data.progress.done / data.progress.total) * 100) : 0);
@@ -34,7 +34,7 @@
     if (data.launched) return `${profile?.name ?? "Game"} started`;
     if (!status) return data.checking ? "Checking files…" : "";
     if (status.error) return status.error;
-    // Can't run on this system (a D2R client off Windows): say so before
+    // Can't run on this system (a D2R client on macOS): say so before
     // offering a download that wouldn't play.
     if (unplayable) return status.blocked;
     if (!status.installed) return `Not installed · ${bytes(status.updateBytes)} to download`;

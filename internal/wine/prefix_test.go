@@ -253,6 +253,82 @@ func TestHostTrace(t *testing.T) {
 	}
 }
 
+// A D2R client under Wine gets its login on standard input, its output in
+// its own file, and none of the variables the box drops.
+func TestHostStartClient(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in wine is a shell script")
+	}
+	dir := t.TempDir()
+	wine := filepath.Join(dir, "wine")
+	os.WriteFile(wine, []byte(`#!/bin/sh
+echo "args=$*"
+read account; read ticket
+echo "login=$account/$ticket"
+echo "game=$D2R_GAME tunnel=$D2R_TUNNEL_TOKEN password=$D2R_REALM_PASSWORD dlls=$WINEDLLOVERRIDES"
+exit 0
+`), 0o755)
+	t.Setenv("D2R_REALM_PASSWORD", "inherited")
+	t.Setenv("D2R_TUNNEL_TOKEN", "inherited")
+
+	var winelog safeBuffer
+	h := &Host{}
+	h.prefix = &Prefix{Dir: filepath.Join(dir, "prefix"), Runtime: &Runtime{Wine: wine}, Log: &winelog}
+
+	out := filepath.Join(dir, "d2r-client.log")
+	os.WriteFile(out, []byte("the last start's\n"), 0o644)
+	ended := make(chan struct{})
+	pid := 0
+	err := h.Start(launch.Box{
+		Exe:         filepath.Join(dir, "d2r-client.exe"),
+		Args:        []string{"realm", "--ticket-stdin"},
+		Dir:         dir,
+		Env:         []string{`D2R_GAME=Z:\games\D2R`},
+		Drop:        []string{"D2R_REALM_PASSWORD", "D2R_TUNNEL_TOKEN"},
+		Stdin:       "dc42\nt1\n",
+		Output:      out,
+		NoConsole:   true,
+		Resurrected: true,
+		Started:     func(p int) { pid = p },
+		Ended:       func(uint32) { close(ended) },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-ended:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the client never ended")
+	}
+
+	data, _ := os.ReadFile(out)
+	want := "args=" + filepath.Join(dir, "d2r-client.exe") + " realm --ticket-stdin\n" +
+		"login=dc42/t1\n" +
+		`game=Z:\games\D2R tunnel= password= dlls=` + baseOverrides + "\n"
+	if string(data) != want {
+		t.Errorf("d2r-client.log =\n%s\nwant\n%s", data, want)
+	}
+	if pid == 0 {
+		t.Error("Started wasn't told the process id")
+	}
+	if winelog.String() != "" {
+		t.Errorf("wine.log got the client's output: %q", winelog.String())
+	}
+}
+
+// A D2R client takes its own arguments only: none of Game.exe's flags, and
+// no DLL overrides for the DLLs in its folder.
+func TestStartArgsClient(t *testing.T) {
+	dir := t.TempDir()
+	for _, dll := range []string{"dbghelp.dll", "ddraw.dll"} {
+		os.WriteFile(filepath.Join(dir, dll), []byte("mz"), 0o644)
+	}
+	args, overrides := startArgs(launch.Box{Args: []string{"realm", "--ticket-stdin"}, Dir: dir, Resurrected: true})
+	if !slices.Equal(args, []string{"realm", "--ticket-stdin"}) || len(overrides) != 0 {
+		t.Errorf("args %q overrides %q", args, overrides)
+	}
+}
+
 // safeBuffer is a buffer a Wine call's output can be written to while the
 // test reads it.
 type safeBuffer struct {

@@ -64,6 +64,14 @@ type Box struct {
 	// NoConsole starts a console program without a console window of its
 	// own, for a game that opens its own window.
 	NoConsole bool
+	// Resurrected is set for a D2R client (docs/SPEC.md section 7.3) rather
+	// than Diablo II's Game.exe: a starter running it under Wine gives it
+	// none of Game.exe's flags or DLL overrides.
+	Resurrected bool
+	// Prefix, when set, is the Wine prefix a starter running the box under
+	// Wine starts it in, with the Wine that prefix needs, rather than its
+	// own: the one Battle.net runs D2R in, for a D2R client on Linux.
+	Prefix string
 	// Started, when set, is told the process id once the box has started,
 	// before the Starter returns. A starter that can't tell leaves it be.
 	Started func(pid int)
@@ -268,6 +276,11 @@ func New(r Registry, start Starter) *Launcher {
 // mapped by paths, such as for the game running under Wine.
 func NewWithPaths(r Registry, start Starter, paths Paths) *Launcher {
 	return &Launcher{registry: r, start: start, paths: paths, sleep: sleepCtx, started: map[string]map[int]int{}}
+}
+
+// Paths is how the game sees the host's paths.
+func (l *Launcher) Paths() Paths {
+	return l.paths
 }
 
 // SetProcesses lets Play see the boxes already running, so it starts only

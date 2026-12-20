@@ -109,7 +109,7 @@ func TestBox(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if b.Exe != l.Client || b.Dir != filepath.Dir(l.Client) || b.Output != l.Log || !b.NoConsole {
+	if b.Exe != l.Client || b.Dir != filepath.Dir(l.Client) || b.Output != l.Log || !b.NoConsole || !b.Resurrected {
 		t.Errorf("box = %+v", b)
 	}
 	if want := []string{"realm", "--server", "hf-realm.diablo2.org", "--ticket-stdin"}; !slices.Equal(b.Args, want) {
@@ -162,6 +162,35 @@ func TestEnvWithoutModOrTunnel(t *testing.T) {
 				t.Errorf("env has %s", kv)
 			}
 		}
+	}
+}
+
+// Under Wine the client is given its paths as Windows paths; "0" and the
+// client's own folder, which the starter uses, stay as they are.
+func TestEnvGamePath(t *testing.T) {
+	l := testLaunch()
+	l.Game, l.ModArchive, l.ClassicDir = "/mnt/windows/Diablo II Resurrected", "/games/Diablo II/hf/hf.mpq", "/games/Diablo II/hf"
+	l.GamePath = func(p string) string { return "Z:" + strings.ReplaceAll(p, "/", `\`) }
+	b, err := l.Box()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`D2R_GAME=Z:\mnt\windows\Diablo II Resurrected`,
+		`D2R_MOD_MPQ=Z:\games\Diablo II\hf\hf.mpq`,
+		`D2R_CLASSIC_DIR=Z:\games\Diablo II\hf`,
+	} {
+		if !slices.Contains(b.Env, want) {
+			t.Errorf("env %q lacks %s", b.Env, want)
+		}
+	}
+	if b.Exe != l.Client || b.Output != l.Log {
+		t.Errorf("box = %+v", b)
+	}
+
+	l.ModArchive, l.ClassicDir = "", ""
+	if env := l.Env(); !slices.Contains(env, "D2R_MOD_MPQ=0") {
+		t.Errorf("env without a mod = %q", env)
 	}
 }
 
