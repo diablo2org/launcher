@@ -532,6 +532,26 @@ class AppState {
     }
   }
 
+  async chooseD2RPrefix() {
+    await this.overviewAction(() => ServerService.ChooseD2RPrefix());
+  }
+
+  async findD2RPrefix() {
+    await this.overviewAction(() => ServerService.FindD2RPrefix());
+  }
+
+  // overviewAction runs a Settings change that returns the overview, then
+  // refreshes the pinned servers, whose status it may change.
+  private async overviewAction(run: () => Promise<Overview>) {
+    try {
+      this.overview = await run();
+      this.error = "";
+      for (const id of this.favourites) this.server(id).refresh();
+    } catch (err) {
+      this.error = errorText(err);
+    }
+  }
+
   async chooseBase() {
     try {
       this.overview = await ServerService.ChooseBase();

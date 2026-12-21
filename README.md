@@ -158,6 +158,17 @@ stopped. Turn it off afterwards, as it slows the game.
 </details>
 
 <details>
+<summary><b>Can I play a Resurrected server on a Mac?</b></summary>
+
+Yes. Diablo II: Resurrected clients run in the CrossOver, Whisky or Wine
+bottle Battle.net uses for D2R. Install D2R from Battle.net in that bottle
+and start it once, then in **Settings → General** choose the D2R folder and
+the bottle if the launcher hasn't found them. The launcher's own Wine is for
+classic Diablo II; Resurrected needs CrossOver, or Whisky with Game Porting
+Toolkit's D3DMetal.
+</details>
+
+<details>
 <summary><b>The game crashes as it starts on Windows.</b></summary>
 
 Try **Settings → Game → Turn off DEP**, which turns off Data Execution

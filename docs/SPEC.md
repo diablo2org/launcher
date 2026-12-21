@@ -814,8 +814,10 @@ the archive another server's install holds, such as the same mod's
   client reads no Diablo II archives from its own folder. The player still
   needs a Diablo II folder, which holds the server's folder as usual.
 
-D2R runs on Windows only. On macOS and Linux the server is shown, and can be
-installed, but Play says it needs Windows. On Windows:
+D2R runs on Windows, and on macOS under Wine (CrossOver, Whisky with Game
+Porting Toolkit's D3DMetal, or another 64-bit Wine). On Linux the server is
+shown, and can be installed, but Play says it needs Windows or macOS. On
+Windows:
 
 1. **Settings, General** shows a **Diablo II: Resurrected folder** once one
    of the player's servers needs it. The launcher fills it in from Battle.net's
@@ -854,6 +856,22 @@ installed, but Play says it needs Windows. On Windows:
 5. One client runs at a time; Play while it runs says so. It runs alongside
    any `Game.exe` boxes, of `modServer` or any other server. There is no
    crash report and no fresh-ticket link for the client.
+
+On macOS the same steps apply, with these differences:
+
+1. **Settings, General** also shows a **Wine prefix for Resurrected**: the
+   CrossOver, Whisky or Wine bottle Battle.net runs D2R in. The launcher
+   fills it in from the bottle holding the D2R folder, or from the usual
+   places (CrossOver's `Bottles`, Whisky's bottles, `~/.wine`), preferring
+   one whose registry records that Battle.net has started D2R
+   (`Battle.net\Launch Options\OSI`). The player may choose another.
+2. Until that bottle is set, Battle.net has started D2R in it, and a Wine
+   that can run D2R is installed, the launch page says what is missing.
+3. **Play** starts the client in that bottle with the bottle's Wine
+   (CrossOver's `wine --bottle`, Whisky's or GPTK's `wine64`), not the
+   launcher's own Wine for `Game.exe`. `D2R_GAME`, `D2R_MOD_MPQ` and
+   `D2R_CLASSIC_DIR` are Windows paths on Wine's drive `Z:`. The login still
+   goes on standard input, never the command line.
 
 When the listing holds both a D2R server and its `modServer`, the launcher
 folds them into one: the server list shows only `modServer`, and its launch

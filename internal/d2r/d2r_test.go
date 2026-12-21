@@ -3,10 +3,18 @@ package d2r
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
 )
+
+func TestSupported(t *testing.T) {
+	want := runtime.GOOS == "windows" || runtime.GOOS == "darwin"
+	if Supported() != want {
+		t.Errorf("Supported() = %v on %s, want %v", Supported(), runtime.GOOS, want)
+	}
+}
 
 // fakeInstall makes a folder that looks like Battle.net's D2R install.
 func fakeInstall(t *testing.T, dir string) string {
@@ -109,7 +117,7 @@ func TestBox(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if b.Exe != l.Client || b.Dir != filepath.Dir(l.Client) || b.Output != l.Log || !b.NoConsole {
+	if b.Exe != l.Client || b.Dir != filepath.Dir(l.Client) || b.Output != l.Log || !b.NoConsole || !b.Resurrected {
 		t.Errorf("box = %+v", b)
 	}
 	if want := []string{"realm", "--server", "hf-realm.diablo2.org", "--ticket-stdin"}; !slices.Equal(b.Args, want) {
@@ -162,6 +170,36 @@ func TestEnvWithoutModOrTunnel(t *testing.T) {
 				t.Errorf("env has %s", kv)
 			}
 		}
+	}
+}
+
+// Under Wine the client is given its paths as Windows paths; "0" and the
+// client's own folder, which the starter uses, stay as they are.
+func TestEnvGamePath(t *testing.T) {
+	l := testLaunch()
+	l.Game, l.ModArchive, l.ClassicDir = "/Volumes/Windows/Diablo II Resurrected", "/Users/p/Diablo II/hf/hf.mpq", "/Users/p/Diablo II/hf"
+	l.GamePath = func(p string) string { return "Z:" + strings.ReplaceAll(p, "/", `\`) }
+	l.Prefix = "/Users/p/Library/Application Support/CrossOver/Bottles/Battle.net"
+	b, err := l.Box()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`D2R_GAME=Z:\Volumes\Windows\Diablo II Resurrected`,
+		`D2R_MOD_MPQ=Z:\Users\p\Diablo II\hf\hf.mpq`,
+		`D2R_CLASSIC_DIR=Z:\Users\p\Diablo II\hf`,
+	} {
+		if !slices.Contains(b.Env, want) {
+			t.Errorf("env %q lacks %s", b.Env, want)
+		}
+	}
+	if b.Exe != l.Client || b.Output != l.Log || b.Prefix != l.Prefix {
+		t.Errorf("box = %+v", b)
+	}
+
+	l.ModArchive, l.ClassicDir = "", ""
+	if env := l.Env(); !slices.Contains(env, "D2R_MOD_MPQ=0") {
+		t.Errorf("env without a mod = %q", env)
 	}
 }
 

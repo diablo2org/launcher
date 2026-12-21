@@ -156,6 +156,31 @@ func (s *ServerService) ChooseD2R(ctx context.Context) (Overview, error) {
 	return s.Overview(ctx), nil
 }
 
+// ChooseD2RPrefix lets the player pick the Wine prefix or bottle Battle.net
+// runs Diablo II: Resurrected in, for D2R clients on macOS.
+func (s *ServerService) ChooseD2RPrefix(ctx context.Context) (Overview, error) {
+	dir, err := s.host.PickFolder("Choose the Wine prefix or bottle Battle.net runs Diablo II: Resurrected in")
+	if err != nil || dir == "" {
+		return s.Overview(ctx), err
+	}
+
+	if err := s.m.SetD2RPrefix(dir); err != nil {
+		return s.Overview(ctx), logged("choose d2r prefix", "", err)
+	}
+	slog.Info("d2r prefix chosen", "dir", dir)
+
+	return s.Overview(ctx), nil
+}
+
+// FindD2RPrefix forgets a chosen Wine prefix for D2R clients, so the
+// launcher finds it again.
+func (s *ServerService) FindD2RPrefix(ctx context.Context) (Overview, error) {
+	if err := s.m.SetD2RPrefix(""); err != nil {
+		return s.Overview(ctx), logged("find d2r prefix", "", err)
+	}
+	return s.Overview(ctx), nil
+}
+
 // FinishWelcome pins the servers picked on the welcome screen and stops it
 // showing again.
 func (s *ServerService) FinishWelcome(pins []string) error {

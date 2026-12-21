@@ -125,6 +125,7 @@ func TestStartArgs(t *testing.T) {
 		{launch.Box{Args: []string{"-w"}}, []string{"-w"}, nil},
 		{launch.Box{Args: []string{"-3dfx"}, D2GL: true}, []string{"-3dfx"}, nil},
 		{launch.Box{Args: []string{"-skiptobnet"}, D2GL: true}, []string{"-skiptobnet"}, []string{"ddraw=n,b"}},
+		{launch.Box{Args: []string{"realm", "--server", "hf-realm.diablo2.org", "--ticket-stdin"}, Resurrected: true}, []string{"realm", "--server", "hf-realm.diablo2.org", "--ticket-stdin"}, nil},
 	}
 	for _, tt := range tests {
 		args, overrides := startArgs(tt.box)

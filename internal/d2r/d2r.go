@@ -29,13 +29,14 @@ const FolderName = "Diablo II Resurrected"
 // Edition): Steam installs it under a library's steamapps\common.
 const SteamApp = "2536520"
 
-// ErrUnsupported is a D2R server on macOS or Linux: Diablo II: Resurrected
-// and the clients built on it run on Windows only.
-var ErrUnsupported = errors.New("Diablo II: Resurrected servers can only be played on Windows")
+// ErrUnsupported is a D2R server on Linux: Diablo II: Resurrected and the
+// clients built on it run on Windows, and on macOS under Wine, only.
+var ErrUnsupported = errors.New("Diablo II: Resurrected servers can only be played on Windows or macOS")
 
-// Supported reports whether this system can start a D2R client.
+// Supported reports whether this system can start a D2R client: natively on
+// Windows, and under Wine on macOS (docs/SPEC.md section 7.3).
 func Supported() bool {
-	return runtime.GOOS == "windows"
+	return runtime.GOOS == "windows" || runtime.GOOS == "darwin"
 }
 
 // ErrNoFolder is a D2R server played before the player chose, or the launcher
@@ -175,8 +176,8 @@ func vdfValues(text, key string) []string {
 var vdfPair = regexp.MustCompile(`"([^"]+)"[ \t]+"((?:[^"\\]|\\.)*)"`)
 
 // candidates is where D2R may be installed, in order: the install locations
-// the registry records, then the default folders under Program Files. getenv
-// reads the environment.
+// the system records (on macOS, those in Wine bottles and prefixes), then
+// the default folders under Program Files. getenv reads the environment.
 func candidates(registered []string, getenv func(string) string) []string {
 	var out []string
 	seen := map[string]bool{}
@@ -203,10 +204,10 @@ func candidates(registered []string, getenv func(string) string) []string {
 }
 
 // Detect returns the first D2R install, from the registry (Battle.net's and
-// Steam's), the default folders and Steam's libraries, or "" when there is
-// none.
+// Steam's) or on macOS the Wine bottles and prefixes, the default folders
+// and Steam's libraries, or "" when there is none.
 func Detect() string {
-	return detect(candidates(append(registryInstalls(), steamGames(steamRoots())...), os.Getenv))
+	return detect(candidates(append(systemInstalls(), steamGames(steamRoots())...), os.Getenv))
 }
 
 func detect(dirs []string) string {
@@ -248,6 +249,20 @@ type Launch struct {
 	Account, Ticket, TunnelToken string
 	// Log is the file the client's output goes to; "" for none.
 	Log string
+	// GamePath, when set, is a host path as the client sees it, such as on
+	// Wine's drive Z:; nil passes paths on as they are.
+	GamePath func(string) string
+	// Prefix is the Wine prefix or bottle the client runs in on macOS
+	// (FindPrefix); "" for Windows.
+	Prefix string
+}
+
+// gamePath is host as the client sees it.
+func (l Launch) gamePath(host string) string {
+	if l.GamePath == nil {
+		return host
+	}
+	return l.GamePath(host)
 }
 
 // Args is the client's command line: its realm window, signing in at once
@@ -265,21 +280,21 @@ var (
 )
 
 // Env is what the client gets in its environment: where D2R is installed,
-// the mod's archive (or "0", D2R's own tables), the classic folder, and the
-// tunnel when there is one with a token.
+// the mod's archive (or "0", D2R's own tables), the classic folder, each as
+// the client sees it, and the tunnel when there is one with a token.
 func (l Launch) Env() []string {
-	mod := l.ModArchive
-	if mod == "" {
-		mod = "0"
+	mod := "0"
+	if l.ModArchive != "" {
+		mod = l.gamePath(l.ModArchive)
 	}
 	env := []string{
-		"D2R_GAME=" + l.Game,
+		"D2R_GAME=" + l.gamePath(l.Game),
 		"D2R_MOD_MPQ=" + mod,
 		// The checked realm window, as the client's own Play.cmd starts it.
 		"D2R_CLIENT_CHECKED_WINDOW1300=1",
 	}
 	if l.ClassicDir != "" {
-		env = append(env, "D2R_CLASSIC_DIR="+l.ClassicDir)
+		env = append(env, "D2R_CLASSIC_DIR="+l.gamePath(l.ClassicDir))
 	}
 	if l.Tunnel != "" && l.TunnelToken != "" {
 		env = append(env, "D2R_TUNNEL_URL="+l.Tunnel, "D2R_TUNNEL_TOKEN="+l.TunnelToken)
@@ -307,13 +322,15 @@ func (l Launch) Box() (launch.Box, error) {
 	}
 
 	return launch.Box{
-		Exe:       l.Client,
-		Args:      Args(l.Realm),
-		Dir:       filepath.Dir(l.Client),
-		Env:       l.Env(),
-		Drop:      inherited,
-		Stdin:     l.Account + "\n" + l.Ticket + "\n",
-		Output:    l.Log,
-		NoConsole: true,
+		Exe:         l.Client,
+		Args:        Args(l.Realm),
+		Dir:         filepath.Dir(l.Client),
+		Env:         l.Env(),
+		Drop:        inherited,
+		Stdin:       l.Account + "\n" + l.Ticket + "\n",
+		Output:      l.Log,
+		NoConsole:   true,
+		Resurrected: true,
+		Prefix:      l.Prefix,
 	}, nil
 }

@@ -41,6 +41,9 @@ type State struct {
 	// D2RPath is the player's Diablo II: Resurrected install, for servers
 	// played with a D2R client. It is only read, never changed.
 	D2RPath string `json:"d2rPath,omitempty"`
+	// D2RPrefix is the Wine prefix or bottle Battle.net runs D2R in, for
+	// D2R clients on macOS. "" finds it.
+	D2RPrefix string `json:"d2rPrefix,omitempty"`
 }
 
 // Server is what the launcher remembers about one server.
