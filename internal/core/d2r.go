@@ -215,6 +215,10 @@ func (m *Manager) playD2R(ctx context.Context, p *spec.Profile, id, base string)
 		if p.Auth.Tunnel != "" {
 			l.TunnelToken = g.Tunnel
 		}
-		return l.Box()
+		b, err := l.Box()
+		if err == nil {
+			b.Started, b.Ended = m.perfRun(p, id, g.Account, l.Client)
+		}
+		return b, err
 	})
 }

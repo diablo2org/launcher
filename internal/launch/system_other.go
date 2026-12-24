@@ -31,6 +31,13 @@ type SystemProcesses struct{}
 
 func (SystemProcesses) Running(string) (Running, error) { return Running{}, ErrRunningUnknown }
 
+// Playing reports whether the game is running. Clients by other names, D2R's,
+// don't run outside Windows.
+func (SystemProcesses) Playing([]string) (bool, error) {
+	pids, err := gameProcesses()
+	return len(pids) > 0, err
+}
+
 // CloseGames ends every process running a game exe, which under Wine is
 // the game in any Wine prefix, with SIGKILL, so a hung game ends too. Wine's
 // own server notices and cleans up after it. The launcher itself is never

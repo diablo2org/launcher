@@ -132,7 +132,7 @@ func (c *Client) Refresh(ctx context.Context, refresh string) (*Grant, error) {
 }
 
 // DownloadToken trades the refresh token for a download token, the short-lived
-// bearer token authd's download and crash routes take. Unlike Refresh it
+// bearer token authd's download, crash and performance log routes take. Unlike Refresh it
 // leaves the refresh token as it is.
 func (c *Client) DownloadToken(ctx context.Context, refresh string) (string, error) {
 	data, err := c.fetch.Post(ctx, c.base+"/download-token", "text/plain", []byte(refresh))
@@ -181,6 +181,13 @@ func (c *Client) SendCrash(ctx context.Context, token string, body []byte) (*Cra
 		return nil, fmt.Errorf("the login service's answer: %w", err)
 	}
 	return &answer, nil
+}
+
+// SendPerfLog posts a performance log, gzipped, with a download token. A
+// refusal is a *fetch.StatusError, as SendCrash's is.
+func (c *Client) SendPerfLog(ctx context.Context, token string, gz []byte) error {
+	_, err := c.fetch.PostBearer(ctx, c.base+"/perf", "application/gzip", token, gz)
+	return err
 }
 
 func parse(data []byte) (*Grant, error) {

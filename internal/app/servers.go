@@ -367,6 +367,17 @@ func (s *ServerService) SetCrashReports(on bool) error {
 	return s.m.SetCrashReports(on)
 }
 
+// PerfLogs reports whether D2R clients' performance logs go to servers that
+// take them.
+func (s *ServerService) PerfLogs() bool {
+	return s.m.PerfLogs()
+}
+
+// SetPerfLogs turns performance logs on or off, for every server.
+func (s *ServerService) SetPerfLogs(on bool) error {
+	return s.m.SetPerfLogs(on)
+}
+
 // WineTrace reports whether games under Wine log a trace to wine.log.
 func (s *ServerService) WineTrace() bool {
 	return s.m.WineTrace()

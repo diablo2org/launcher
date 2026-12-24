@@ -140,11 +140,21 @@ then, if they publish a profile, add it from All servers by its URL, or with a
 (the launcher's logs, Diablo II's crash logs and your settings, with your
 user folder replaced by `%USERPROFILE%`) and saves it as a zip to attach to
 your report. Nothing is uploaded unless a server sets up its own report
-address, and then only after you press Send. The one exception is
-**crash reports** to servers with their own Discord login (such as
+address, and then only after you press Send. There are two exceptions, each
+with its own switch.
+
+**Crash reports** go to servers with their own Discord login (such as
 Hellforged): when Diablo II crashes there, its crash log goes to that
 server's team, with your user folder and login left out. Turn this off
-under **Settings → General → Send crash reports to the server**. *Logs* opens the folder:
+under **Settings → General → Send crash reports to the server**.
+
+**Performance logs** go to such a server after you play it with its
+Diablo II: Resurrected client, so its team can see how the client runs: your
+PC's parts and Windows version, graphics settings, frame times and the areas
+you were in, with no names or chat. They're sent once you've stopped playing. Turn this off under
+**Settings → General → Send performance logs to the server**.
+
+*Logs* opens the folder:
 
 - Windows: `%LOCALAPPDATA%\diablo2org\launcher\logs\launcher.log`
 - macOS: `~/Library/Caches/diablo2org/launcher/logs/launcher.log`
@@ -302,6 +312,9 @@ When the game crashes on a server with an authd login, `internal/crash`
 finds the crash (Diablo II's `BlizzardError\<time>\Crash.txt`, or a
 Windows exit code such as 0xC0000005) and the launcher sends a scrubbed
 report to the server's authd in the background (SPEC 7.2, step 5).
+After a D2R client's run on such a server, `internal/perflog` finds the
+performance log it wrote and the launcher sends it, scrubbed, to that
+server's authd once no game is running (SPEC 7.3, step 6).
 
 ### Layout
 
@@ -320,6 +333,8 @@ report to the server's authd in the background (SPEC 7.2, step 5).
   reports.
 - `internal/crash`: finds a game crash and builds the report a server's
   authd takes.
+- `internal/perflog`: finds a D2R client's performance log and makes it ready
+  to send.
 - `internal/core`: everything the launcher does, independent of the UI.
 - `internal/app`: the thin services the frontend calls.
 - `frontend/`: Svelte 5, TypeScript and Tailwind.

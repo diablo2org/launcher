@@ -42,6 +42,8 @@
   ServerService.LaunchDelay().then((ms) => (delay = ms));
   let crashReports = $state(true);
   ServerService.CrashReports().then((on) => (crashReports = on));
+  let perfLogs = $state(true);
+  ServerService.PerfLogs().then((on) => (perfLogs = on));
   let wineTrace = $state(false);
   ServerService.WineTrace().then((on) => (wineTrace = on));
 
@@ -438,6 +440,22 @@
             onchange={async (on) => {
               await run(() => ServerService.SetCrashReports(on));
               crashReports = await ServerService.CrashReports();
+            }}
+          />
+        </div>
+
+        <div class="flex items-center gap-4 border-b border-line py-4">
+          {@render row(
+            "Send performance logs to the server",
+            "After you play a server with its Resurrected client, send that server's team how it ran: your PC's parts and Windows version, graphics settings, frame times and the areas you were in. No names or chat.",
+            false,
+          )}
+          <Toggle
+            label="Send performance logs to the server"
+            checked={perfLogs}
+            onchange={async (on) => {
+              await run(() => ServerService.SetPerfLogs(on));
+              perfLogs = await ServerService.PerfLogs();
             }}
           />
         </div>

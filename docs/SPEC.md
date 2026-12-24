@@ -854,6 +854,47 @@ installed, but Play says it needs Windows. On Windows:
 5. One client runs at a time; Play while it runs says so. It runs alongside
    any `Game.exe` boxes, of `modServer` or any other server. There is no
    crash report and no fresh-ticket link for the client.
+6. Sends the client's **performance log** to a server with an authd login
+   once the player has stopped playing, unless they turned off Settings,
+   General, Send performance logs to the server (a switch of its own, on by
+   default; it needs nothing in the profile). The client writes one text
+   file per run, `perf-logs\<yyyymmdd-hhmmss>-<process id>.txt` in its
+   settings folder (`%USERPROFILE%\.d2r-client`, or `D2R_SETTINGS_DIR`),
+   with `.part` after it while it runs and when it crashed: the PC's parts,
+   graphics settings, frame times and the areas played in.
+   - **Which logs.** Every server's client writes to that one folder, and the
+     process in the name is the client's own, not the one the launcher
+     started (the client starts itself again). So a log counts as this
+     server's when the UTC time in its name is within two minutes after the
+     launcher started this server's client (and before that run's end), it
+     was last written during the run, and its first line names that program,
+     or `d2r-client\app\` in the player's local app data, which every client
+     runs through. A log no such run accounts for, a run two logs could be of,
+     and runs of two servers' clients started within those two minutes of
+     each other, are never sent anywhere. It goes only to the `auth.url` the run was
+     played with, and only while the player who played is logged in there.
+     Runs started while the switch is off are never sent, nor are those still
+     waiting when it's turned off.
+   - **How.** The launcher trades the refresh token for a download token, as
+     for a crash report, and posts the log to `POST <url>/perf`, gzipped
+     (`Content-Type: application/gzip`), at most 4 MiB and 24 MiB unpacked;
+     a larger one isn't sent. Any 200 answer means the server has it, whether
+     it had it before or not.
+   - **What's taken out**, besides what the client leaves out itself: lines
+     naming a ticket, token, password, secret, cookie, bearer or
+     authorization, the player's user folder and Windows user name, and a
+     last line cut short.
+   - **When.** In the background at the lowest priority, never while
+     `Game.exe` or a D2R client runs; pressing Play stops one being sent,
+     and closing the launcher never waits for it. Runs the launcher didn't
+     see end are looked at when it next starts.
+   - **Answers.** 404 or 501 means the server takes no logs, and it isn't
+     asked again for a day; 429, not before the next hour. 400, 415 and 422
+     give the log up; 413 does too, and leaves the server alone for a day.
+     Anything else, or no connection, is tried again after 5 minutes, then
+     twice as long each time up to 2 hours; a log refused six times, or
+     waiting for 14 days, is given up on.
+   - The client's files are only read, never changed or deleted.
 
 When the listing holds both a D2R server and its `modServer`, the launcher
 folds them into one: the server list shows only `modServer`, and its launch
@@ -973,6 +1014,10 @@ launcher keeps:
 - For servers with an authd login, `crash\` in the launcher's folder keeps
   the ids of crash reports sent, boxes whose end it hasn't seen yet, and
   reports waiting to be sent again (7.2).
+- For D2R clients on such a server, `perf\journal.json` there keeps the runs
+  whose performance logs aren't sent yet (server, account, program and
+  times), the names of the logs sent, and until when a server isn't asked
+  (7.3).
 - It stores nothing inside the base install, and nothing inside the server
   folder except what manifests and file settings write there.
 

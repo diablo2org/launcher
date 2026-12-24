@@ -21,6 +21,14 @@ var (
 	localIP  = regexp.MustCompile(`(?im)^(\s*(?:[0-9:.]+\s+)?Local IP:\s*).*$`)
 )
 
+// UserFolders replaces the player's name in every user folder in text:
+// C:\Users\<user>, /home/<user>, and a Wine prefix's own.
+func UserFolders(text string) string {
+	text = winProfile.ReplaceAllString(text, "${1}<user>")
+	text = unixHome.ReplaceAllString(text, "${1}<user>")
+	return wineUser.ReplaceAllString(text, "${1}<user>")
+}
+
 // Scrub takes the player's details out of text before it is sent: a line
 // naming a ticket, token, refresh, password, secret, cookie or authorization
 // is dropped, the Windows user folder becomes C:\Users\<user> (and a Unix
@@ -41,9 +49,7 @@ func Scrub(text, home string) string {
 	}
 	text = strings.Join(kept, "")
 
-	text = winProfile.ReplaceAllString(text, "${1}<user>")
-	text = unixHome.ReplaceAllString(text, "${1}<user>")
-	text = wineUser.ReplaceAllString(text, "${1}<user>")
+	text = UserFolders(text)
 	text = computer.ReplaceAllString(text, "${1}<computer>")
 	text = localIP.ReplaceAllString(text, "${1}<ip>")
 

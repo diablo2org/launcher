@@ -34,6 +34,9 @@ type State struct {
 	// (those with an authd login). They're sent unless the player turns
 	// them off.
 	CrashReportsOff bool `json:"crashReportsOff,omitempty"`
+	// PerfLogsOff stops performance logs of D2R clients going to servers
+	// that take them. They're sent unless the player turns them off.
+	PerfLogsOff bool `json:"perfLogsOff,omitempty"`
 	// WineTrace has games under Wine log their DLL loads, faults and
 	// threads to wine.log, for troubleshooting. Off unless the player turns
 	// it on.

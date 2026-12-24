@@ -253,6 +253,7 @@ type Launcher struct {
 	sleep    func(context.Context, time.Duration) error
 	procs    Processes
 	closer   Closer
+	watcher  Watcher
 	// started maps each game exe (exeKey) to the boxes this launcher
 	// started from it: process id to box index.
 	started map[string]map[int]int
@@ -509,7 +510,13 @@ func (l *Launcher) StartAlone(ctx context.Context, exe string, limit int, prepar
 		return err
 	}
 	b.Exe = exe
-	b.Started = func(pid int) { l.track(exe, i, pid) }
+	told := b.Started
+	b.Started = func(pid int) {
+		l.track(exe, i, pid)
+		if told != nil {
+			told(pid)
+		}
+	}
 
 	slog.Info("starting box", "box", i+1, "exe", b.Exe, "args", b.Args)
 	if err := l.start(b); err != nil {

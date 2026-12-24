@@ -60,6 +60,8 @@ type Manager struct {
 
 	// crash looks after crash reports to servers that take them.
 	crash crashes
+	// perf sends D2R clients' performance logs to servers that take them.
+	perf perfLogs
 }
 
 // New returns a manager. clientOpts are passed to every fetch client, which
@@ -1135,6 +1137,7 @@ func (m *Manager) Play(ctx context.Context, id string) error {
 	if base == "" {
 		return errors.New("choose your Diablo II folder first")
 	}
+	m.holdPerfLogs(p.Launch.ExePath())
 	if p.D2R != nil {
 		// Not Game.exe, and never under Wine.
 		return m.playD2R(ctx, p, id, base)

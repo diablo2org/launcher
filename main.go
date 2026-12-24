@@ -135,6 +135,7 @@ func main() {
 	// Close Diablo II ends every Game.exe and Diablo II.exe: natively, and
 	// under Wine, where the game's processes carry those names too.
 	launcher.SetCloser(launch.SystemProcesses{})
+	launcher.SetWatcher(launch.SystemProcesses{})
 
 	manager, err := core.New(st, listing, launcher, clientOpts...)
 	if err != nil {
@@ -151,6 +152,13 @@ func main() {
 	go func() {
 		time.Sleep(15 * time.Second)
 		manager.ResumeCrashReports(context.Background())
+	}()
+	// D2R clients' performance logs: those of runs this launcher didn't see
+	// end, then each as its run ends. For as long as the launcher is open,
+	// and never waited for.
+	go func() {
+		time.Sleep(30 * time.Second)
+		manager.RunPerfLogs(context.Background())
 	}()
 
 	var a *application.App

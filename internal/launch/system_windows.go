@@ -196,6 +196,14 @@ func (SystemProcesses) CloseGames(ctx context.Context) (Closed, error) {
 	return c, err
 }
 
+// Playing reports whether a game, or a process with one of these file names,
+// is running.
+func (SystemProcesses) Playing(exes []string) (bool, error) {
+	found := false
+	err := eachProcess(func(name string) bool { return isOneOf(name, exes) }, func(uint32) { found = true })
+	return found, err
+}
+
 // eachProcess calls fn with the id of every running process whose exe file
 // name passes match.
 func eachProcess(match func(name string) bool, fn func(pid uint32)) error {
