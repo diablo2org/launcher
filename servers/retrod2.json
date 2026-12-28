@@ -4,7 +4,7 @@
   "id": "retrod2",
   "name": "RetroD2",
   "summary": "Diablo II Classic 1.06b realm. No expansion content: five classes, four acts, pre-LoD itemization.",
-  "version": 1,
+  "version": 2,
   "links": {
     "website": "https://retrod2.com/",
     "discord": "https://discord.gg/4UdV6DauWg"
@@ -19,13 +19,14 @@
       "sha256": "77f8d609517a4b9b9c74a06eeb1d3c5c863fdebf718de8434fddb4b3b838ac46"
     },
     "background": {
-      "url": "https://retrod2.com/updates/diablo2org/background.jpg",
-      "sha256": "b68028b88e28fad026030de966cbf0da855827fa88db943aee52fb8de44a624d"
+      "url": "https://files.diablo2.org/retrod2/background-2.jpg",
+      "sha256": "c672de38181495540a31f415c8ca459e6ce7c61c9664d31c29417c86b4899b61"
     },
     "accent": "#b08a45"
   },
   "hosts": [
-    "retrod2.com"
+    "retrod2.com",
+    "files.diablo2.org"
   ],
   "game": {
     "version": "1.06b",
