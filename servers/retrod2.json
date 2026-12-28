@@ -1,0 +1,76 @@
+{
+  "$schema": "https://diablo2.org/schema/server-profile/1.json",
+  "schema": 1,
+  "id": "retrod2",
+  "name": "RetroD2",
+  "summary": "Diablo II Classic 1.06b realm. No expansion content: five classes, four acts, pre-LoD itemization.",
+  "version": 1,
+  "links": {
+    "website": "https://retrod2.com/",
+    "discord": "https://discord.gg/4UdV6DauWg"
+  },
+  "branding": {
+    "logo": {
+      "url": "https://retrod2.com/updates/diablo2org/logo.png",
+      "sha256": "a56b249e01995927f713a2e220f1dae314f63a02928794c00dfd8651f43d8d4e"
+    },
+    "icon": {
+      "url": "https://retrod2.com/updates/diablo2org/icon.png",
+      "sha256": "77f8d609517a4b9b9c74a06eeb1d3c5c863fdebf718de8434fddb4b3b838ac46"
+    },
+    "background": {
+      "url": "https://retrod2.com/updates/diablo2org/background.jpg",
+      "sha256": "b68028b88e28fad026030de966cbf0da855827fa88db943aee52fb8de44a624d"
+    },
+    "accent": "#b08a45"
+  },
+  "hosts": [
+    "retrod2.com"
+  ],
+  "game": {
+    "version": "1.06b",
+    "expansion": false,
+    "baseArchives": "link",
+    "saves": "isolated"
+  },
+  "gateways": [
+    {
+      "name": "RetroD2",
+      "host": "bnet.retrod2.com",
+      "timezone": -5,
+      "realm": "RetroD2"
+    }
+  ],
+  "channels": [
+    {
+      "id": "live",
+      "name": "Live",
+      "manifest": "https://retrod2.com/updates/diablo2org/manifest.json"
+    }
+  ],
+  "settings": [
+    {
+      "id": "no-sound",
+      "label": "No sound",
+      "group": "Game",
+      "type": "bool",
+      "target": {
+        "flag": "-ns"
+      }
+    }
+  ],
+  "launch": {
+    "exe": "Game.exe",
+    "defaultFlags": [
+      "-3dfx"
+    ],
+    "allowedFlags": [
+      "-3dfx",
+      "-w",
+      "-d3d",
+      "-ns",
+      "-skiptobnet"
+    ],
+    "maxInstances": 8
+  }
+}
