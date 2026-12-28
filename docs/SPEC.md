@@ -76,8 +76,8 @@ On first run the player picks servers, then gets Diablo II one of two ways:
   Blizzard's own CDN (about 2 GB) and builds the game folder without
   Blizzard's installer. Older versions are reached with the patches
   legacy-dl fetches from its patch source. The version is 1.14d: the ten base
-  archives are the same from 1.07 to 1.14d, so one base serves every server
-  (section 2.2). An Advanced setting offers the others, with a warning when a
+  archives are the same from 1.07 to 1.14d (1.06b Classic runs on them
+  too), so one base serves every server (section 2.2). An Advanced setting offers the others, with a warning when a
   picked server can't run on it: one taking `game.baseFiles` from a base of
   the other family (pre-1.14 or 1.14), or a pre-1.14 `parent` server on a
   1.14 base. Settings offers the same install later, into a new folder.
@@ -247,8 +247,8 @@ manifests must not ship a file it lists.
   `release-assets.githubusercontent.com` (formerly
   `objects.githubusercontent.com`), so list those too; `d2pack init` does
   when the manifest URL is on `github.com`.
-- **`game.version`**: `1.07`, `1.08`, `1.09b`, `1.09d`, `1.10f`, `1.11b`,
-  `1.12a`, `1.13c`, `1.13d` or `1.14d`. Informational; used for display and
+- **`game.version`**: `1.06b` (Classic only), `1.07`, `1.08`, `1.09b`,
+  `1.09d`, `1.10f`, `1.11b`, `1.12a`, `1.13c`, `1.13d` or `1.14d`. Informational; used for display and
   for launcher features that only work on some versions. The subfolder
   install has been tested on 1.13c only.
 - **`game.expansion`**: when true, `d2exp.mpq` is required in the base.
