@@ -173,7 +173,9 @@ func startArgs(b launch.Box) (args, overrides []string) {
 	switch {
 	case b.D2GL && !hasFlag(args, "-3dfx"):
 		overrides = append(overrides, "ddraw=n,b")
-	case !b.D2GL && !hasFlag(args, "-w"):
+	case !b.D2GL && !hasFlag(args, "-w") && !hasFlag(args, "-3dfx"):
+		// Not in Glide mode: a server can ship D2GL as its own glide3x.dll
+		// without a component (RetroD2), and D2GL won't start with -w.
 		args = append(args, "-w")
 	}
 	// DLLs the box ships itself must win over Wine's built-in ones, as they do

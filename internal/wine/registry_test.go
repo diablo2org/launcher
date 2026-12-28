@@ -124,6 +124,7 @@ func TestStartArgs(t *testing.T) {
 		{launch.Box{Args: []string{"-skiptobnet"}}, []string{"-skiptobnet", "-w"}, nil},
 		{launch.Box{Args: []string{"-w"}}, []string{"-w"}, nil},
 		{launch.Box{Args: []string{"-3dfx"}, D2GL: true}, []string{"-3dfx"}, nil},
+		{launch.Box{Args: []string{"-3dfx"}}, []string{"-3dfx"}, nil},
 		{launch.Box{Args: []string{"-skiptobnet"}, D2GL: true}, []string{"-skiptobnet"}, []string{"ddraw=n,b"}},
 	}
 	for _, tt := range tests {
