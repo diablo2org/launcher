@@ -117,3 +117,34 @@ func TestPlayLeavesD2GLFullscreen(t *testing.T) {
 		t.Errorf("Windowed off: %q", got)
 	}
 }
+
+// A -w the server always passes is for its other renderers: launch drops it
+// with d2gl on, so it doesn't count as the player choosing Windowed.
+func TestPlayDefaultWindowedLeavesD2GLFullscreen(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	h.profile["launch"].(map[string]interface{})["defaultFlags"] = []string{"-w"}
+	h.list(t)
+	h.m.SetComponent(ctx, "slash", "d2gl", "1.3.3")
+	if err := h.m.Update(ctx, "slash", true, nil); err != nil {
+		t.Fatal(err)
+	}
+	before := h.read(t, "d2gl.ini")
+	if err := h.m.Play(ctx, "slash"); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.read(t, "d2gl.ini"); got != before {
+		t.Errorf("Play with -w only in defaultFlags changed d2gl.ini: %q", got)
+	}
+	if len(h.started) != 1 || contains(h.started[0].Args, "-w") {
+		t.Errorf("started %+v, want one box without -w", h.started)
+	}
+
+	h.m.SetSetting(ctx, "slash", "windowed", true)
+	if err := h.m.Play(ctx, "slash"); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.read(t, "d2gl.ini"); !strings.Contains(got, "fullscreen=false") {
+		t.Errorf("Windowed on: %q", got)
+	}
+}

@@ -663,7 +663,9 @@ doesn't change that, so add it only once players have had time to update.
 
 - **`exe`**: path of the executable inside the server folder. Default
   `Game.exe`.
-- **`defaultFlags`**: always passed.
+- **`defaultFlags`**: always passed, except that `-w` is dropped while a
+  `d2gl` component is on, as D2GL won't start with it. A `-w` here doesn't
+  make D2GL windowed: only the player's own Windowed setting does.
 - **`allowedFlags`**: flags a player may toggle, as settings or on the
   advanced page. Anything else is refused, so a profile cannot smuggle in
   arguments the player did not see.
