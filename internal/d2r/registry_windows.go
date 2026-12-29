@@ -4,10 +4,10 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-// registryInstalls is where the registry says D2R is installed: Battle.net
+// systemInstalls is where the registry says D2R is installed: Battle.net
 // records it as an installed program, under the 32-bit view on 64-bit
 // Windows.
-func registryInstalls() []string {
+func systemInstalls() []string {
 	keys := []struct {
 		path, value string
 	}{
@@ -61,4 +61,9 @@ func steamRoots() []string {
 		}
 	}
 	return out
+}
+
+// systemPrefixes finds nothing on Windows, which needs no Wine prefix.
+func systemPrefixes() []string {
+	return nil
 }

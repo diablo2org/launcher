@@ -12,20 +12,24 @@ import (
 	"testing"
 
 	"github.com/diablo2org/launcher/internal/d2r"
+	"github.com/diablo2org/launcher/internal/launch"
 	"github.com/diablo2org/launcher/internal/spec"
+	"github.com/diablo2org/launcher/internal/wine"
 )
 
 // withD2R adds a D2R client server for the harness's server, which is its
-// mod server, with the same login service, and pretends this is Windows.
+// mod server, with the same login service, and pretends D2R clients run
+// here.
 // It returns the player's fake D2R install.
 func withD2R(t *testing.T, h *harness) string {
 	t.Helper()
 	withAuthd(t, h)
 
-	supported, detect := d2rSupported, detectD2R
+	supported, detect, find := d2rSupported, detectD2R, findD2RPrefix
 	d2rSupported = func() bool { return true }
 	detectD2R = func() string { return "" }
-	t.Cleanup(func() { d2rSupported, detectD2R = supported, detect })
+	findD2RPrefix = func(string) string { return "" }
+	t.Cleanup(func() { d2rSupported, detectD2R, findD2RPrefix = supported, detect, find })
 
 	s := h.site
 	s.json("/d2r.json", spec.Manifest{Schema: 1, Server: "slash-d2r", Version: "1", Files: []spec.File{
@@ -189,6 +193,83 @@ func TestD2RPlay(t *testing.T) {
 		t.Errorf("Game.exe boxes = %+v", h.started)
 	}
 
+	// Under Wine (Linux): the client plays in the prefix Battle.net runs
+	// D2R in, with its paths on Wine's drive Z:.
+	h.m.SetWine(&wine.Host{Setup: wine.Setup{Manager: wine.Manager{Dir: t.TempDir()}}})
+	h.m.launcher = launch.NewWithPaths(&fakeRegistry{values: map[string]string{}}, func(b launch.Box) error {
+		h.started = append(h.started, b)
+		return nil
+	}, wine.Paths())
+	h.started = nil
+	prefix := ""
+	findD2RPrefix = func(string) string { return prefix }
+
+	// None found: Settings fixes it.
+	if st := h.m.Status(ctx, "slash-d2r"); st.Fix != FixD2RFolder || st.Blocked != d2r.ErrNoPrefix.Error() {
+		t.Errorf("status without a prefix = %+v", st)
+	}
+	// One where Battle.net never started D2R: the client would refuse.
+	prefix = fakePrefix(t, filepath.Join(t.TempDir(), "wine"), false)
+	if st := h.m.Status(ctx, "slash-d2r"); st.Fix != FixD2RFolder || !strings.Contains(st.Blocked, "Battle.net hasn't started") {
+		t.Errorf("status with an unlaunched prefix = %+v", st)
+	}
+	if err := h.m.Play(ctx, "slash-d2r"); err == nil || len(h.started) != 0 {
+		t.Errorf("Play in an unlaunched prefix = %v, started %d", err, len(h.started))
+	}
+	// A plain Wine prefix runs with the launcher's Wine: not before it's set
+	// up.
+	fakePrefix(t, prefix, true)
+	if st := h.m.Status(ctx, "slash-d2r"); st.Blocked != "" {
+		t.Errorf("status in a launched prefix = %+v", st)
+	}
+	if err := h.m.Play(ctx, "slash-d2r"); !errors.Is(err, ErrWineNotReady) || len(h.started) != 0 {
+		t.Errorf("Play before Wine is set up = %v, started %d", err, len(h.started))
+	}
+	// A Proton prefix runs with its own Proton's Wine, which needs nothing
+	// set up.
+	compat := filepath.Join(t.TempDir(), "compatdata")
+	prefix = fakePrefix(t, filepath.Join(compat, "pfx"), true)
+	fakeProton(t, compat)
+	if err := h.m.Play(ctx, "slash-d2r"); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.started) != 1 {
+		t.Fatalf("started %d boxes under Wine", len(h.started))
+	}
+	b = h.started[0]
+	for _, want := range []string{
+		"D2R_GAME=" + wine.WinPath(game),
+		"D2R_MOD_MPQ=" + wine.WinPath(mod),
+		"D2R_CLASSIC_DIR=" + wine.WinPath(filepath.Join(h.base, "slash")),
+	} {
+		if !slices.Contains(b.Env, want) {
+			t.Errorf("env under Wine %q lacks %s", b.Env, want)
+		}
+	}
+	if b.Exe != filepath.Join(dir, "d2r-client.exe") || b.Output != filepath.Join(dir, D2RLog) || !b.Resurrected || b.Prefix != prefix {
+		t.Errorf("box under Wine = %+v", b)
+	}
+
+	// The player's choice wins over the one found: Proton's compatdata
+	// folder means its pfx.
+	chosen := fakePrefix(t, filepath.Join(t.TempDir(), "compat", "pfx"), true)
+	if err := h.m.SetD2RPrefix(t.TempDir()); err == nil {
+		t.Error("a folder that isn't a prefix chosen")
+	}
+	if err := h.m.SetD2RPrefix(filepath.Dir(chosen)); err != nil {
+		t.Fatal(err)
+	}
+	if f := h.m.D2RFolder(servers); !f.PrefixNeeded || f.Prefix != chosen || !f.PrefixChosen || f.PrefixError != "" {
+		t.Errorf("folder with a chosen prefix = %+v", f)
+	}
+	if err := h.m.SetD2RPrefix(""); err != nil {
+		t.Fatal(err)
+	}
+	if f := h.m.D2RFolder(servers); f.Prefix != prefix || f.PrefixChosen {
+		t.Errorf("folder found again = %+v", f)
+	}
+	h.m.SetWine(nil)
+
 	// Logging out of either logs out of both.
 	if err := h.m.LogOut("slash-d2r"); err != nil {
 		t.Fatal(err)
@@ -198,7 +279,7 @@ func TestD2RPlay(t *testing.T) {
 	}
 }
 
-// On macOS and Linux a D2R server is shown but can't be played.
+// On macOS a D2R server is shown but can't be played.
 func TestD2RUnsupported(t *testing.T) {
 	h := newHarness(t)
 	withD2R(t, h)
@@ -208,7 +289,7 @@ func TestD2RUnsupported(t *testing.T) {
 	if err := h.m.Update(ctx, "slash-d2r", false, nil); err != nil {
 		t.Fatal(err)
 	}
-	if st := h.m.Status(ctx, "slash-d2r"); st.Blocked != "Slash using Resurrected can only be played on Windows" || st.Fix != "" {
+	if st := h.m.Status(ctx, "slash-d2r"); st.Blocked != "Slash using Resurrected can't be played on macOS" || st.Fix != "" {
 		t.Errorf("status = %+v", st)
 	}
 	if err := h.m.Play(ctx, "slash-d2r"); !errors.Is(err, d2r.ErrUnsupported) {
@@ -245,4 +326,28 @@ func TestDetectD2R(t *testing.T) {
 	if p := h.m.D2RPath(); p != game {
 		t.Errorf("a chosen folder was replaced by %q", p)
 	}
+}
+
+// fakePrefix makes a Wine prefix, with Battle.net's record of starting D2R
+// when launched is set.
+func fakePrefix(t *testing.T, dir string, launched bool) string {
+	t.Helper()
+	os.MkdirAll(filepath.Join(dir, "drive_c"), 0o755)
+	user := "WINE REGISTRY Version 2\n"
+	if launched {
+		user += "[Software\\\\Blizzard Entertainment\\\\Battle.net\\\\Launch Options\\\\OSI] 1795099537\n"
+	}
+	os.WriteFile(filepath.Join(dir, "user.reg"), []byte(user), 0o644)
+	os.WriteFile(filepath.Join(dir, "system.reg"), []byte("WINE REGISTRY Version 2\n"), 0o644)
+	return dir
+}
+
+// fakeProton makes compat a Proton prefix's compatdata, made by a Proton
+// whose wine is there.
+func fakeProton(t *testing.T, compat string) {
+	t.Helper()
+	files := filepath.Join(t.TempDir(), "Proton", "files")
+	os.MkdirAll(filepath.Join(files, "bin"), 0o755)
+	os.WriteFile(filepath.Join(files, "bin", "wine"), []byte("#!/bin/sh\n"), 0o755)
+	os.WriteFile(filepath.Join(compat, "config_info"), []byte("11.0-100\n"+files+"/share/fonts/\n"), 0o644)
 }
