@@ -282,6 +282,19 @@ func (s *ServerService) SetComponent(ctx context.Context, id, component, version
 	return logged("set component "+component+" "+version, id, s.m.SetComponent(ctx, id, component, version))
 }
 
+// Parts reports what a server's first install would bring, with the player's
+// picks so far. Nothing is saved.
+func (s *ServerService) Parts(ctx context.Context, id string, req core.PartsRequest) (core.Parts, error) {
+	parts, err := s.m.Parts(ctx, id, req)
+	return parts, logged("parts", id, err)
+}
+
+// SetParts saves the player's picks for a server's first install.
+func (s *ServerService) SetParts(ctx context.Context, id string, picks []core.Pick) error {
+	slog.Info("set parts", "server", id, "picks", picks)
+	return logged("set parts", id, s.m.SetParts(ctx, id, picks))
+}
+
 // SetInstances sets the number of boxes and d2gl profile splitting.
 func (s *ServerService) SetInstances(ctx context.Context, id string, n int, splitD2GL bool) error {
 	return logged("set instances", id, s.m.SetInstances(ctx, id, n, splitD2GL))

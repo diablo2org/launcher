@@ -62,6 +62,10 @@ type Manager struct {
 	crash crashes
 	// perf sends D2R clients' performance logs to servers that take them.
 	perf perfLogs
+
+	// partSizes are the manifests last read for the first install's list of
+	// parts, by server and then URL.
+	partSizes map[string]map[string]*spec.Manifest
 }
 
 // New returns a manager. clientOpts are passed to every fetch client, which
@@ -80,6 +84,7 @@ func New(st *store.Store, listing Listing, l *launch.Launcher, clientOpts ...fet
 		state:      state,
 		entries:    map[string]*entry{},
 		busy:       map[string]bool{},
+		partSizes:  map[string]map[string]*spec.Manifest{},
 	}, nil
 }
 
@@ -596,13 +601,18 @@ func preferRenderer(p *spec.Profile, srv *store.Server, on map[string]string) {
 				delete(on, id)
 			}
 		}
-		v := c.Default
-		if v == "" {
-			// Versions are listed newest first.
-			v = c.Versions[0].ID
-		}
-		on[c.ID] = v
+		on[c.ID] = defaultVersion(c)
 	}
+}
+
+// defaultVersion is the version a component goes on at when nobody picked
+// one: its default, or the newest.
+func defaultVersion(c spec.Component) string {
+	if c.Default != "" || len(c.Versions) == 0 {
+		return c.Default
+	}
+	// Versions are listed newest first.
+	return c.Versions[0].ID
 }
 
 // conflicts reports whether components a and b can't be on together,
@@ -729,14 +739,21 @@ func (m *Manager) fetchManifest(ctx context.Context, p *spec.Profile, rawURL str
 // signature didn't.
 var errNoSignature = errors.New("the manifest's signature couldn't be downloaded")
 
-// layers fetches the channel manifest and one per wanted component.
-func (m *Manager) layers(ctx context.Context, id string, p *spec.Profile, srv *store.Server) ([]layer, error) {
-	channel := p.Channels[0]
+// channelOf is the release channel the player is on, the first unless they
+// chose another.
+func channelOf(p *spec.Profile, srv *store.Server) spec.Channel {
 	for _, c := range p.Channels {
 		if c.ID == srv.Channel {
-			channel = c
+			return c
 		}
 	}
+
+	return p.Channels[0]
+}
+
+// layers fetches the channel manifest and one per wanted component.
+func (m *Manager) layers(ctx context.Context, id string, p *spec.Profile, srv *store.Server) ([]layer, error) {
+	channel := channelOf(p, srv)
 
 	base, err := m.manifest(ctx, id, p, channel.Manifest)
 	if err != nil {
@@ -789,6 +806,47 @@ func merge(layers []layer) *spec.Manifest {
 	return out
 }
 
+// customFiles are the paths a component on Custom could hold, by any of its
+// versions. They are the player's: never written, repaired or removed, even
+// when another layer lists the same path. manifest returns nil for one that
+// can't be read.
+func customFiles(p *spec.Profile, on map[string]string, manifest func(url string) *spec.Manifest) map[string]bool {
+	custom := map[string]bool{}
+	for _, c := range p.Components {
+		if on[c.ID] != CustomVersion {
+			continue
+		}
+		for _, v := range c.Versions {
+			mf := manifest(v.Manifest)
+			if mf == nil {
+				continue
+			}
+			for _, f := range mf.Files {
+				custom[paths.Key(f.Path)] = true
+			}
+		}
+	}
+
+	return custom
+}
+
+// without returns mf without the files at skip's paths.
+func without(mf *spec.Manifest, skip map[string]bool) *spec.Manifest {
+	if len(skip) == 0 {
+		return mf
+	}
+
+	out := *mf
+	out.Files = nil
+	for _, f := range mf.Files {
+		if !skip[paths.Key(f.Path)] {
+			out.Files = append(out.Files, f)
+		}
+	}
+
+	return &out
+}
+
 // Status is whether a server is ready to play.
 type Status struct {
 	Installed   bool   `json:"installed"`
@@ -812,6 +870,12 @@ func (m *Manager) serverDir(id string) (string, error) {
 	}
 
 	return install.ServerDir(base, id), nil
+}
+
+// installed reports whether the server in dir has its exe.
+func installed(dir string, p *spec.Profile) bool {
+	_, err := os.Stat(filepath.Join(dir, filepath.FromSlash(p.Launch.ExePath())))
+	return err == nil
 }
 
 // ServerFolder returns a server's folder under the Diablo II install,
@@ -869,34 +933,14 @@ func (m *Manager) plan(ctx context.Context, id string) (*spec.Profile, []layer, 
 
 	on := enabled(p, srv, m.preferD2GL)
 
-	// Files a custom component could hold are the player's: never written,
-	// repaired or removed, even when another layer lists the same path.
-	custom := map[string]bool{}
-	for _, c := range p.Components {
-		if on[c.ID] != CustomVersion {
-			continue
+	custom := customFiles(p, on, func(url string) *spec.Manifest {
+		mf, err := m.manifest(ctx, id, p, url)
+		if err != nil {
+			return nil
 		}
-		for _, v := range c.Versions {
-			mf, err := m.manifest(ctx, id, p, v.Manifest)
-			if err != nil {
-				continue
-			}
-			for _, f := range mf.Files {
-				custom[paths.Key(f.Path)] = true
-			}
-		}
-	}
-
-	merged := merge(layers)
-	if len(custom) > 0 {
-		files := merged.Files[:0]
-		for _, f := range merged.Files {
-			if !custom[paths.Key(f.Path)] {
-				files = append(files, f)
-			}
-		}
-		merged.Files = files
-	}
+		return mf
+	})
+	merged := without(merge(layers), custom)
 
 	keep := map[string]bool{}
 	for _, f := range merged.Files {
@@ -985,18 +1029,18 @@ func (m *Manager) Status(ctx context.Context, id string) Status {
 	m.saveHashCache(id, cache)
 
 	dir, _ := m.serverDir(id)
-	_, exeErr := os.Stat(filepath.Join(dir, filepath.FromSlash(p.Launch.ExePath())))
+	there := installed(dir, p)
 
 	// Files taken from the player's install: one it lacks or has another
 	// version of is an error no update can fix; one not placed yet is an
 	// update.
 	baseTodo, err := install.BaseFilesToPlace(m.Base(), dir, p.Game.BaseFiles)
 	if err != nil {
-		return Status{Installed: exeErr == nil, Error: err.Error()}
+		return Status{Installed: there, Error: err.Error()}
 	}
 
 	s := Status{
-		Installed:   exeErr == nil,
+		Installed:   there,
 		UpToDate:    len(update.Actions) == 0 && len(removal.Actions) == 0 && len(baseTodo) == 0,
 		UpdateFiles: len(update.Actions) + len(removal.Actions) + len(baseTodo),
 		UpdateBytes: update.Bytes,

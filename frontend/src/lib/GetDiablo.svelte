@@ -3,17 +3,19 @@
   import { ServerService, type BaseInstallResult } from "../../bindings/github.com/diablo2org/launcher/internal/app";
   import type { Progress } from "../../bindings/github.com/diablo2org/launcher/internal/basegame";
   import type { BaseSetup, ServerInfo } from "../../bindings/github.com/diablo2org/launcher/internal/core";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import Icon from "./Icon.svelte";
+  import PartsList from "./PartsList.svelte";
   import RosettaPrompt from "./RosettaPrompt.svelte";
   import StepList from "./StepList.svelte";
   import { bytes, errorText } from "./format";
+  import { hasOptional, InstallParts } from "./parts.svelte";
   import { app } from "./state.svelte";
   import { WineSetup, type Row } from "./wine.svelte";
 
   // The "Get Diablo II" steps of the welcome screen: install the game, or
-  // use the one already installed; then, for an install, the CD keys and
-  // the install itself.
+  // use the one already installed; then, for an install, the CD keys, the
+  // first server's optional parts and the install itself.
   // fromSettings: opened from Settings to install a(nother) copy, so it
   // starts on "Install Diablo II for me" even when a game is already set.
   let {
@@ -24,7 +26,7 @@
   }: { picked: ServerInfo[]; onBack: () => void; onFinish: () => Promise<void>; fromSettings?: boolean } = $props();
 
   let setup = $state<BaseSetup | null>(null);
-  let step = $state<"choose" | "keys" | "progress">("choose");
+  let step = $state<"choose" | "keys" | "parts" | "progress">("choose");
   let choice = $state<"install" | "existing">("install");
   let dir = $state("");
   let version = $state("");
@@ -52,6 +54,14 @@
   const first = $derived(picked[0]);
   const firstData = $derived(first ? app.server(first.id) : null);
 
+  // The first server's download follows the game's, so its optional parts are
+  // picked before both: the game takes long enough to walk away from. The
+  // other servers ask when they are installed, from their own pages.
+  const parts = untrack(() => (picked[0] && hasOptional(picked[0]) ? new InstallParts(picked[0].id, true) : null));
+  const asksParts = $derived(!!parts && !parts.parts?.installed);
+  const askLater = $derived(picked.slice(1).filter(hasOptional).map((s) => s.profile?.name ?? s.id));
+  let saving = $state(false);
+
   // The base archives are the same in every version, and the launcher
   // corrects the two a pre-1.14 Storm.dll can't read for servers it links
   // them into. What doesn't work: a pre-1.14 server that reads the base
@@ -70,10 +80,12 @@
   const keysReady = $derived(validKey(norm(classicKey)) && validKey(norm(expansionKey)));
   const classicBad = $derived(looksWrong(norm(classicKey)));
   const expansionBad = $derived(looksWrong(norm(expansionKey)));
-  const total = $derived(choice === "install" ? 4 : 2);
-  const stepNumber = $derived(step === "choose" ? 2 : step === "keys" ? 3 : 4);
+  const total = $derived(choice !== "install" ? 2 : asksParts ? 5 : 4);
+  const stepNumber = $derived(step === "choose" ? 2 : step === "keys" ? 3 : step === "parts" ? 4 : total);
 
   onMount(() => {
+    // Read now, so the sizes are there by the time the keys are typed.
+    parts?.load();
     ServerService.BaseSetup().then((s) => {
       setup = s;
       dir = s.defaultDir;
@@ -117,6 +129,22 @@
     } catch (err) {
       failure = errorText(err);
     }
+  }
+
+  // Saves the first server's parts, then starts the install.
+  async function confirmParts() {
+    if (!parts || !firstData) return;
+    saving = true;
+    parts.error = "";
+    try {
+      await firstData.saveParts(parts);
+    } catch (err) {
+      parts.error = errorText(err);
+      return;
+    } finally {
+      saving = false;
+    }
+    install();
   }
 
   async function install() {
@@ -407,11 +435,35 @@
     <button
       class="title rounded-[3px] bg-accent px-6 py-2 text-[13px] !text-white hover:brightness-125 disabled:opacity-50"
       disabled={!keysReady}
-      onclick={install}
+      onclick={() => (asksParts ? (step = "parts") : install())}
+    >
+      {asksParts ? "Next" : "Install"}
+    </button>
+    <button class="title text-[12px] !text-muted hover:!text-title" onclick={() => (step = "choose")}>Back</button>
+  </div>
+{:else if step === "parts" && parts}
+  {@const name = first.profile?.name ?? first.id}
+  <h1 class="title mt-2 text-[26px]">What to install</h1>
+  <p class="mt-3 max-w-2xl text-[13px] leading-relaxed text-body">
+    {name} downloads right after Diablo II. Tick the parts you want. You can change this later in Settings, Game.
+    {#if askLater.length}
+      {askLater.join(" and ")} {askLater.length === 1 ? "asks when you install it" : "ask when you install them"}.
+    {/if}
+  </p>
+
+  <section class="mt-6 max-w-xl rounded border border-line bg-panel px-5 py-2">
+    <PartsList list={parts} {name} disabled={saving} />
+  </section>
+
+  <div class="mt-8 flex items-center gap-4">
+    <button
+      class="title rounded-[3px] bg-accent px-6 py-2 text-[13px] !text-white hover:brightness-125 disabled:opacity-50"
+      disabled={parts.loading || saving}
+      onclick={confirmParts}
     >
       Install
     </button>
-    <button class="title text-[12px] !text-muted hover:!text-title" onclick={() => (step = "choose")}>Back</button>
+    <button class="title text-[12px] !text-muted hover:!text-title" disabled={saving} onclick={() => (step = "keys")}>Back</button>
   </div>
 {:else}
   <h1 class="title mt-2 text-[26px]">{allDone ? "Ready to play" : "Installing Diablo II"}</h1>

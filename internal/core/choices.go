@@ -86,29 +86,41 @@ func (m *Manager) SetComponent(ctx context.Context, id, comp, version string) er
 		return err
 	}
 
-	c := component(p, comp)
-	if c == nil {
-		return fmt.Errorf("unknown component %q", comp)
-	}
-	if version == "" && c.Required {
-		return fmt.Errorf("%s is required by %s and can't be turned off", c.Name, p.Name)
-	}
-	if version != "" && version != CustomVersion {
-		if _, err := componentManifestURL(p, comp, version); err != nil {
-			return err
-		}
+	if err := canChoose(p, comp, version); err != nil {
+		return err
 	}
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
 	srv := m.state.Server(id)
-	srv.Components[comp] = version
-
-	turnOffConflicts(p, srv.Components, comp, version)
+	choose(p, srv.Components, comp, version)
 	m.dropDue(p, srv)
 
 	return m.save()
+}
+
+// canChoose checks that comp can be set to version.
+func canChoose(p *spec.Profile, comp, version string) error {
+	c := component(p, comp)
+	switch {
+	case c == nil:
+		return fmt.Errorf("unknown component %q", comp)
+	case version == "" && c.Required:
+		return fmt.Errorf("%s is required by %s and can't be turned off", c.Name, p.Name)
+	case version == "" || version == CustomVersion:
+		return nil
+	}
+
+	_, err := componentManifestURL(p, comp, version)
+	return err
+}
+
+// choose sets comp to version in chosen, the player's saved choices, and
+// turns off what that conflicts with.
+func choose(p *spec.Profile, chosen map[string]string, comp, version string) {
+	chosen[comp] = version
+	turnOffConflicts(p, chosen, comp, version)
 }
 
 // instances is how many boxes to start: the player's choice, or the profile's

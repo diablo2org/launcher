@@ -66,6 +66,8 @@
 - **Extras, where a server offers them.** A maphack, the D2GL renderer, an HD
   mod and other components, each with versions to pick from, plus the
   server's own settings (windowed, no sound, maphack options and so on).
+  Before a server's first install you see each optional part with its
+  download size, and leave out what you don't want.
 - **Multibox.** Start several copies at once, with a delay between them; with
   D2GL each box can keep its own resolution.
 - **News and ladder** from each server, right on its page.
@@ -87,7 +89,9 @@ those, an update opens the new download.
 3. **Get Diablo II.** Let the launcher install it with your CD keys, or choose
    the folder where it's already installed. Press **Install** on your
    server's page if it isn't set up yet (a fresh game install sets up your
-   first server too), then **Play**.
+   first server too), then **Play**. If a server has optional parts, such as
+   HD art, you tick the ones you want before anything downloads; change them
+   later under Settings, Game.
 
 ## FAQ
 

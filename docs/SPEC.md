@@ -494,6 +494,18 @@ renderer, an HD mod. Each version of a component has its own manifest.
 ```
 
 - A component with no `default` is off until the player picks a version.
+- **First install**: before a server that isn't installed yet downloads, the
+  launcher lists every component that isn't `required`, with its name, the
+  version it would install, what it can't be used with and its download size
+  from its manifest, and a total that includes the channel and the required
+  components. The player ticks the ones they want, starting from what is on:
+  `default`, their own earlier choices and, under Wine, the renderer
+  (section 7.1). Ticks are saved as the same choices settings changes, and
+  one left as it was still follows `default`. A size that can't be read is
+  shown as not known, and the player can install all the same. When the
+  launcher installs Diablo II first, the first server's list comes before
+  that download. A server with nothing optional has no list, and neither do
+  updates and repairs.
 - **Switching or turning off** a component deletes the files listed by the
   version being removed, except `once` files and files another layer still
   lists, then applies the new version. When the launcher has no record of

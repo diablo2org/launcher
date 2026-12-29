@@ -16,6 +16,7 @@ import type {
 } from "../../bindings/github.com/diablo2org/launcher/internal/core";
 import type { Release } from "../../bindings/github.com/diablo2org/launcher/internal/updates";
 import { errorText } from "./format";
+import type { InstallParts } from "./parts.svelte";
 
 export type Page = "welcome" | "launch" | "ladder" | "catalog" | "checker" | "wine" | "install";
 
@@ -113,6 +114,15 @@ export class ServerData {
     } catch (err) {
       this.ladderError = errorText(err);
     }
+  }
+
+  // Saves what the player picked for the first install, and shows it at once:
+  // the settings page and the download's total are read before the next
+  // refresh. Throws when it can't be saved.
+  async saveParts(list: InstallParts) {
+    await ServerService.SetParts(this.id, list.picks);
+    this.choices = await ServerService.Choices(this.id);
+    if (this.status && list.parts) this.status = { ...this.status, updateBytes: list.parts.bytes };
   }
 
   async update(allowCopy = false) {

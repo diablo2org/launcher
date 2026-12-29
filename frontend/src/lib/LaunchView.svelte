@@ -4,8 +4,10 @@
   import type { Login, ServerInfo } from "../../bindings/github.com/diablo2org/launcher/internal/core";
   import { bytes, errorText } from "./format";
   import Icon from "./Icon.svelte";
+  import InstallModal from "./InstallModal.svelte";
   import NewsList from "./NewsList.svelte";
   import ServerLinks from "./ServerLinks.svelte";
+  import { hasOptional } from "./parts.svelte";
   import { app, type ServerData } from "./state.svelte";
 
   let { info, data }: { info: ServerInfo; data: ServerData } = $props();
@@ -67,7 +69,7 @@
     if (!status) return null;
     if (status.error) return { label: "Retry", run: () => data.refresh() };
     if (unplayable) return null;
-    if (!status.installed) return { label: "Install", run: () => data.update() };
+    if (!status.installed) return { label: "Install", run: install };
     if (!status.upToDate) return { label: "Update", run: () => data.update() };
     if (status.blocked) {
       if (status.fix === "d2r-folder")
@@ -87,6 +89,14 @@
     if (login?.needed && !login.loggedIn) return { label: "Log in with Discord", run: logIn };
     return { label: "Play", run: () => data.play() };
   });
+
+  // A first install lists the server's optional parts before it starts.
+  let choosing = $state(false);
+
+  function install() {
+    if (hasOptional(info)) choosing = true;
+    else data.update();
+  }
 
   // A server with its own login (docs/SPEC.md 7.2): log in once through the
   // browser; Play then asks for a fresh ticket every time.
@@ -313,3 +323,7 @@
     </aside>
   {/if}
 </div>
+
+{#if choosing}
+  <InstallModal {info} {data} onclose={() => (choosing = false)} />
+{/if}
