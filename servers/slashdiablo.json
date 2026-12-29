@@ -2,8 +2,8 @@
   "schema": 1,
   "id": "slashdiablo",
   "name": "SlashDiablo",
-  "summary": "Classic 1.13c ladder, running since 2012.",
-  "version": 7,
+  "summary": "The OG. 1.13c ladder with regular resets and light quality of life, running since 2011.",
+  "version": 8,
   "minLauncher": "0.1.0",
   "links": {
     "website": "https://slashdiablo.net",
