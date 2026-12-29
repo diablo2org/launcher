@@ -1228,10 +1228,11 @@ func (m *Manager) Play(ctx context.Context, id string) error {
 	if reportsCrashes(p) && m.CrashReports() {
 		c.Watch = m.crashWatch(p, id, dir)
 	}
-	windowed := slices.Contains(c.Flags, launch.WindowedFlag) || slices.Contains(p.Launch.DefaultFlags, launch.WindowedFlag)
-	if windowed && d2glOn(p, c.Components) {
-		// Only when Windowed is on: otherwise d2gl's own choice, made in its
-		// options menu in game, is left alone.
+	if slices.Contains(c.Flags, launch.WindowedFlag) && d2glOn(p, c.Components) {
+		// Only when the player turned Windowed on: otherwise d2gl's own
+		// choice, made in its options menu in game, is left alone. A -w in
+		// the profile's default flags is for the server's other renderers,
+		// and launch drops it with d2gl on.
 		if err := applyD2GLWindowed(dir, c.SplitD2GL); err != nil {
 			return err
 		}
