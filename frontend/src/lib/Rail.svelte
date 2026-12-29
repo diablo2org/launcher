@@ -7,7 +7,8 @@
   const slots = $derived([0, 1, 2].map((i) => app.favourites[i] ?? null));
   const pinned = $derived(app.favourites.length);
 
-  // A server opened from the catalog without pinning it gets a tile below.
+  // A server opened from the catalog without pinning it gets a tile after the
+  // pinned ones, above the empty slots.
   const transient = $derived(
     app.selected && !app.favourites.includes(app.selected) && app.page !== "catalog" ? app.selected : null,
   );
@@ -115,8 +116,20 @@
   </button>
 {/snippet}
 
+{#snippet unpinned()}
+  {#if transient}
+    {#if pinned}
+      <div class="my-1 h-px w-8 bg-line" aria-hidden="true"></div>
+    {/if}
+    <div class="no-drag">{@render tile(transient, null)}</div>
+  {/if}
+{/snippet}
+
 <nav class="drag relative z-10 flex h-full w-[76px] shrink-0 flex-col items-center gap-2 border-r border-line bg-[#070709] pt-4 pb-3" aria-label="Pinned servers">
   {#each slots as id, i (id ?? `empty-${i}`)}
+    {#if i === pinned}
+      {@render unpinned()}
+    {/if}
     {#if id}
       <div
         class="no-drag relative transition-opacity"
@@ -148,10 +161,8 @@
       </div>
     {/if}
   {/each}
-
-  {#if transient}
-    <div class="my-1 h-px w-8 bg-line" aria-hidden="true"></div>
-    <div class="no-drag">{@render tile(transient, null)}</div>
+  {#if pinned >= slots.length}
+    {@render unpinned()}
   {/if}
 
   <div class="flex-1"></div>
