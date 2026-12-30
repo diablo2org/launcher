@@ -1183,7 +1183,7 @@ func (m *Manager) Play(ctx context.Context, id string) error {
 	}
 	m.holdPerfLogs(p.Launch.ExePath())
 	if p.D2R != nil {
-		// Not Game.exe, and never under Wine.
+		// Not Game.exe: its own client, under Wine too on macOS.
 		return m.playD2R(ctx, p, id, base)
 	}
 	h := m.wineHost()

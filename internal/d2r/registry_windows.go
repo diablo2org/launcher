@@ -4,6 +4,16 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
+// systemInstalls is where Windows records a D2R install.
+func systemInstalls() []string {
+	return registryInstalls()
+}
+
+// systemPrefixes finds nothing on Windows, where D2R runs natively.
+func systemPrefixes() []string {
+	return nil
+}
+
 // registryInstalls is where the registry says D2R is installed: Battle.net
 // records it as an installed program, under the 32-bit view on 64-bit
 // Windows.

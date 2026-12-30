@@ -3,6 +3,7 @@ package wine
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -54,6 +55,13 @@ func (h *Host) debug(p *Prefix) string {
 		return TraceDebug
 	}
 	return p.Debug
+}
+
+// tracing reports whether Wine trace is on.
+func (h *Host) tracing() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.trace
 }
 
 // Prefix is the ready prefix, or ErrNotReady.
@@ -124,24 +132,47 @@ func Paths() launch.Paths {
 // d2gl ships; in Glide mode (-3dfx), the game loads d2gl's glide3x.dll
 // itself. With d2gl off, the game runs windowed: full screen under Wine
 // changes the display mode, which goes badly on macOS.
+//
+// A box's standard input and output file are handed to the Windows program
+// as they are natively: Wine gives a console program started without a
+// terminal the Unix ones as its own.
+//
+// A D2R client starts in its own Prefix, with the Wine that bottle needs
+// (CrossOver, Whisky/GPTK or another 64-bit Wine), not the launcher's.
 func (h *Host) Start(b launch.Box) error {
-	p, err := h.Prefix()
+	args, overrides := startArgs(b)
+	parent := launch.Without(launch.WithoutD2UP(os.Environ()), b.Drop)
+	wine, extra, env, log, err := h.command(b, parent, overrides)
 	if err != nil {
 		return err
 	}
-
-	args, overrides := startArgs(b)
-	cmd := exec.Command(p.Runtime.Wine, append([]string{b.Exe}, args...)...)
+	cmd := exec.Command(wine, append(append([]string{}, extra...), append([]string{b.Exe}, args...)...)...)
 	cmd.Dir = b.Dir
-	// Wine hands the environment on to the game: an inherited D2UP_* login
-	// never reaches it, and the box's own login, if any, comes last.
-	cmd.Env = append(launch.WithoutD2UP(Env(os.Environ(), p.Dir, h.debug(p), overrides...)), b.Env...)
-	cmd.Stdout, cmd.Stderr = p.log(), p.log()
+	cmd.Env = append(env, b.Env...)
+	cmd.Stdout, cmd.Stderr = log, log
+	if b.Stdin != "" {
+		// exec copies it into a pipe and closes the pipe after it.
+		cmd.Stdin = strings.NewReader(b.Stdin)
+	}
+	if b.Output != "" {
+		out, err := os.Create(b.Output)
+		if err != nil {
+			slog.Warn("the game's output can't be kept", "file", b.Output, "err", err)
+		} else {
+			// The game has its own handle once started, so its output
+			// outlives the launcher; Wine's own errors go there too.
+			defer out.Close()
+			cmd.Stdout, cmd.Stderr = out, out
+		}
+	}
 	cmd.WaitDelay = waitDelay
 	detach(cmd)
 
 	if err := cmd.Start(); err != nil {
 		return err
+	}
+	if b.Started != nil {
+		b.Started(cmd.Process.Pid)
 	}
 	// Reaped in the background, so it doesn't linger as a zombie until the
 	// launcher exits.
@@ -167,9 +198,26 @@ func (h *Host) Start(b launch.Box) error {
 	return launch.WatchStart(exited, true)
 }
 
+// command is the wine to start a box with, extra arguments before the
+// program, its environment and where Wine's output goes.
+func (h *Host) command(b launch.Box, parent, overrides []string) (wine string, extra []string, env []string, log io.Writer, err error) {
+	if b.Resurrected {
+		return h.resurrectedCommand(b, parent)
+	}
+	p, err := h.Prefix()
+	if err != nil {
+		return "", nil, nil, nil, err
+	}
+	return p.Runtime.Wine, nil, Env(parent, p.Dir, h.debug(p), overrides...), p.log(), nil
+}
+
 // startArgs is a box's flags and extra DLL overrides under Wine.
+// A D2R client gets its own arguments only.
 func startArgs(b launch.Box) (args, overrides []string) {
 	args = slices.Clone(b.Args)
+	if b.Resurrected {
+		return args, nil
+	}
 	switch {
 	case b.D2GL && !hasFlag(args, "-3dfx"):
 		overrides = append(overrides, "ddraw=n,b")
