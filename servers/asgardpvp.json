@@ -1,0 +1,105 @@
+{
+  "$schema": "https://diablo2.org/schema/server-profile/1.json",
+  "schema": 1,
+  "id": "asgardpvp",
+  "name": "AsgardPvP",
+  "summary": "A PvP realm on plain 1.14d, with no mod files to download.",
+  "version": 1,
+  "branding": {
+    "logo": {
+      "url": "https://files.diablo2.org/asgardpvp/logo.png",
+      "sha256": "45b99d302414d8da72116d08b9eada03673ebd4c30dfbbdc3e86fc5573a55f7e"
+    },
+    "icon": {
+      "url": "https://files.diablo2.org/asgardpvp/logo.png",
+      "sha256": "45b99d302414d8da72116d08b9eada03673ebd4c30dfbbdc3e86fc5573a55f7e"
+    },
+    "background": {
+      "url": "https://files.diablo2.org/asgardpvp/background.jpg",
+      "sha256": "aadde263ce6185867535ec6dc01ee64358c3663808cdb6327b4d5888dcb9880e"
+    },
+    "accent": "#c8401a"
+  },
+  "hosts": [
+    "files.diablo2.org"
+  ],
+  "game": {
+    "version": "1.14d",
+    "expansion": true,
+    "baseArchives": "link",
+    "saves": "isolated",
+    "baseFiles": [
+      {
+        "path": "Game.exe",
+        "sha256": "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
+      },
+      {
+        "path": "patch_d2.mpq",
+        "sha256": "043e4aa16b7699419292474b5d5502a93c83af33476cd4c71aa5c130add18da9",
+        "also": [
+          "203265ce43e462b522d754d074097d4c9590827b8e19056a938f9459e4682088"
+        ]
+      },
+      {
+        "path": "binkw32.dll",
+        "sha256": "0475cd223e29bfa06c5672a2ad0e2c04f0ff0b0f17b6173595db33ff11638cda"
+      },
+      {
+        "path": "SmackW32.dll",
+        "sha256": "7f5de6eaff3e027fc1bfa5ad8fa8cef2ef9de9a7d5fc38df4678858408a1ec32"
+      },
+      {
+        "path": "ijl11.dll",
+        "sha256": "e9a77903b1aa13465b3d82a8e99d7fa726fec849735127c663d7f0f5a38bf3c1"
+      },
+      {
+        "path": "D2.LNG",
+        "sha256": "443b06d96aea1465b43f25c7921c9e4ea5ee391fed79108b461e232321f77433"
+      }
+    ]
+  },
+  "gateways": [
+    {
+      "name": "AsgardPvP",
+      "host": "bnet.minimoo.eu",
+      "realm": "PvP-Asgard"
+    }
+  ],
+  "channels": [
+    {
+      "id": "live",
+      "name": "Live",
+      "manifest": "https://files.diablo2.org/asgardpvp/live/manifest.json"
+    }
+  ],
+  "settings": [
+    {
+      "id": "windowed",
+      "label": "Windowed",
+      "group": "Game",
+      "type": "bool",
+      "target": {
+        "flag": "-w"
+      }
+    },
+    {
+      "id": "no-sound",
+      "label": "No sound",
+      "group": "Game",
+      "type": "bool",
+      "target": {
+        "flag": "-ns"
+      }
+    }
+  ],
+  "launch": {
+    "exe": "Game.exe",
+    "defaultFlags": [],
+    "allowedFlags": [
+      "-w",
+      "-ns",
+      "-skiptobnet"
+    ],
+    "maxInstances": 4
+  }
+}
