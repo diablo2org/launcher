@@ -4,6 +4,10 @@
 
   const full = $derived(app.favourites.length >= 3);
 
+  // A listed client of another server is offered on that server's launch page
+  // instead. One added by URL stays here too: this is where it's removed.
+  const shown = $derived(app.servers.filter((s) => !s.verified || !app.folded(s)));
+
   let adding = $state(false);
   let addURL = $state("");
   let addError = $state("");
@@ -45,7 +49,7 @@
   {/if}
 
   <ul class="mt-6 grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4">
-    {#each app.servers.filter((s) => !app.folded(s)) as s (s.id)}
+    {#each shown as s (s.id)}
       {@const pinned = app.favourites.includes(s.id)}
       {@const data = app.server(s.id)}
       <li class="flex flex-col rounded border border-line bg-panel/90 p-4">
@@ -84,16 +88,19 @@
           >
             Open
           </button>
-          <button
-            class="title flex items-center gap-1.5 rounded-[3px] border border-edge px-3 py-2 text-[12px] hover:border-muted disabled:opacity-40"
-            aria-pressed={pinned}
-            disabled={!s.profile || (!pinned && full)}
-            title={!pinned && full ? "Unpin a server first; three can be pinned" : undefined}
-            onclick={() => app.setFavourite(s.id, !pinned)}
-          >
-            <Icon name={pinned ? "check" : "pin"} size={13} />
-            {pinned ? "Pinned" : "Pin"}
-          </button>
+          <!-- A client opens as its server, so it has no place of its own in the bar. -->
+          {#if pinned || !app.folded(s)}
+            <button
+              class="title flex items-center gap-1.5 rounded-[3px] border border-edge px-3 py-2 text-[12px] hover:border-muted disabled:opacity-40"
+              aria-pressed={pinned}
+              disabled={!s.profile || (!pinned && full)}
+              title={!pinned && full ? "Unpin a server first; three can be pinned" : undefined}
+              onclick={() => app.setFavourite(s.id, !pinned)}
+            >
+              <Icon name={pinned ? "check" : "pin"} size={13} />
+              {pinned ? "Pinned" : "Pin"}
+            </button>
+          {/if}
           {#if !s.verified}
             <button
               class="title rounded-[3px] border border-edge px-3 py-2 text-[12px] hover:border-bad hover:!text-bad"
