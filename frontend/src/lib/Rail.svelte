@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Browser } from "@wailsio/runtime";
+  import logo from "../assets/logo.png";
   import Icon from "./Icon.svelte";
   import { app } from "./state.svelte";
 
@@ -125,7 +127,18 @@
   {/if}
 {/snippet}
 
-<nav class="drag relative z-10 flex h-full w-[76px] shrink-0 flex-col items-center gap-2 border-r border-line bg-[#070709] pt-4 pb-3" aria-label="Pinned servers">
+<nav class="drag relative z-10 flex h-full w-[76px] shrink-0 flex-col items-center gap-2 border-r border-line bg-[#070709] pb-3" aria-label="Pinned servers">
+  <!-- As tall as the top bar, so their lower edges meet. -->
+  <div class="mb-2 flex h-16 w-full shrink-0 items-center justify-center border-b border-line">
+    <button
+      class="no-drag group flex h-10 w-10 items-center justify-center rounded-lg"
+      title="diablo2.org"
+      aria-label="Open diablo2.org"
+      onclick={() => Browser.OpenURL("https://diablo2.org")}
+    >
+      <img src={logo} alt="" draggable="false" class="h-10 w-10 opacity-90 transition-opacity group-hover:opacity-100" />
+    </button>
+  </div>
   {#each slots as id, i (id ?? `empty-${i}`)}
     {#if i === pinned}
       {@render unpinned()}
