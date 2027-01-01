@@ -7,7 +7,7 @@
       "id": "asgardpvp",
       "name": "AsgardPvP",
       "summary": "A PvP realm on plain 1.14d, with no mod files to download.",
-      "version": 1,
+      "version": 2,
       "branding": {
         "logo": {
           "url": "https://files.diablo2.org/asgardpvp/logo.png",
@@ -40,7 +40,8 @@
             "path": "patch_d2.mpq",
             "sha256": "043e4aa16b7699419292474b5d5502a93c83af33476cd4c71aa5c130add18da9",
             "also": [
-              "203265ce43e462b522d754d074097d4c9590827b8e19056a938f9459e4682088"
+              "203265ce43e462b522d754d074097d4c9590827b8e19056a938f9459e4682088",
+              "d632564e13c08dbf493d8d72a22ac41ef29737010c6b98ed2831603bb2445821"
             ]
           },
           {
