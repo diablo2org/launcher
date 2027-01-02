@@ -34,13 +34,13 @@
 ---
 
 <p align="center">
-  <img src="docs/img/server.png" alt="SlashDiablo's page in the launcher: its art, links and news, with Play; Hellforged pinned below it in the bar on the left" width="100%">
+  <img src="docs/img/server.png" alt="SlashDiablo's page in the launcher: its art, links and news, with Play; Hellforged and AsgardPvP pinned below it in the bar on the left" width="100%">
 </p>
 
 <table>
   <tr>
     <td width="50%"><img src="docs/img/get-diablo.png" alt="The Get Diablo II step: install Diablo II from Blizzard, or use a copy already installed"></td>
-    <td width="50%"><img src="docs/img/settings.png" alt="SlashDiablo's game settings: maphack, HD mod and D2GL versions, boxes to launch and D2GL profiles"></td>
+    <td width="50%"><img src="docs/img/settings.png" alt="SlashDiablo's game settings: maphack, HD mod and D2GL versions, boxes to launch, windowed and sound"></td>
   </tr>
   <tr>
     <td align="center"><sub>First run: install Diablo II from Blizzard, or point it at your copy</sub></td>
