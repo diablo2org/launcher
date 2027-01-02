@@ -70,6 +70,9 @@ export class ServerData {
   ladderError = $state("");
   copyBytes = $state(0);
   launched = $state(false);
+  // Play failed over a missing DLL, and Microsoft's Visual C++ Redistributable
+  // isn't installed: the launch page offers to install it.
+  redist = $state<"" | "needed" | "installing" | "installed">("");
 
   constructor(public id: string) {}
 
@@ -163,8 +166,22 @@ export class ServerData {
     return `Repaired ${n} ${n === 1 ? "file" : "files"}.`;
   }
 
+  // Installs Microsoft's Visual C++ Redistributable; Windows asks the player.
+  async installRedist() {
+    this.error = "";
+    this.redist = "installing";
+    try {
+      await ServerService.InstallRedist();
+      this.redist = "installed";
+    } catch (err) {
+      this.error = errorText(err);
+      this.redist = "needed";
+    }
+  }
+
   async play() {
     this.error = "";
+    this.redist = "";
     // Under Wine, an unset or outdated Wine is set up first, on its own page.
     if (app.overview?.wine?.needed) {
       try {
@@ -186,6 +203,7 @@ export class ServerData {
       setTimeout(() => (this.launched = false), 5000);
     } catch (err) {
       this.error = errorText(err);
+      if (await ServerService.NeedsRedist(this.id).catch(() => false)) this.redist = "needed";
     } finally {
       this.busy = "";
     }

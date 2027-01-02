@@ -38,6 +38,12 @@ func (e *StartupError) Error() string {
 	return fmt.Sprintf("The game closed as it started (exit code 0x%08X). %s", e.Code, repair)
 }
 
+// MissingDLL reports whether a DLL that's missing, or that couldn't load what
+// it needs, stopped the game on Windows.
+func (e *StartupError) MissingDLL() bool {
+	return !e.Wine && (e.Code == 0xC0000135 || e.Code == 0xC0000142)
+}
+
 // WatchStart waits up to StartWatch for a box's exit code. A box that closes
 // in that time with a failure is a StartupError; a clean exit isn't one, as
 // a game that shows its own error closes cleanly once it's dismissed.

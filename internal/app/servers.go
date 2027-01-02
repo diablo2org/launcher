@@ -335,6 +335,19 @@ func (s *ServerService) TurnOffDEP(ctx context.Context, id string) error {
 	return logged("turn off DEP", id, s.m.TurnOffDEP(ctx, id))
 }
 
+// NeedsRedist reports whether the server's last start failed over a missing
+// DLL and Microsoft's Visual C++ Redistributable (x86) isn't installed.
+func (s *ServerService) NeedsRedist(id string) bool {
+	return s.m.NeedsRedist(id)
+}
+
+// InstallRedist installs that redistributable, for which Windows asks the
+// player's permission.
+func (s *ServerService) InstallRedist(ctx context.Context) error {
+	slog.Info("install Visual C++ Redistributable")
+	return logged("install Visual C++ Redistributable", "", s.m.InstallRedist(ctx))
+}
+
 // SetD2GLResolutions sets the main and loader box window sizes.
 func (s *ServerService) SetD2GLResolutions(id, main, loader string) error {
 	return s.m.SetD2GLResolutions(id, main, loader)

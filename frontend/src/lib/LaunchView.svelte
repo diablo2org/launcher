@@ -33,6 +33,8 @@
     if (loggingIn) return "Finish logging in in your browser…";
     if (data.busy === "verifying") return "Verifying files…";
     if (data.busy === "updating") return data.progress?.file ? `Updating ${data.progress.file}` : "Updating…";
+    if (data.redist === "installing") return "Installing Microsoft's Visual C++ Redistributable…";
+    if (data.redist === "installed") return "Installed. Press Play to start the game.";
     if (data.launched) return `${profile?.name ?? "Game"} started`;
     if (!status) return data.checking ? "Checking files…" : "";
     if (status.error) return status.error;
@@ -225,6 +227,25 @@
       </button>
     </div>
 
+    {#if data.redist === "needed" || data.redist === "installing"}
+      <div class="mb-4 rounded-md border border-edge bg-panel/95 p-4" role="alertdialog" aria-label="Install the Visual C++ Redistributable">
+        <p class="text-[13px] text-title">
+          The game is missing a DLL, and this PC doesn't have Microsoft's Visual C++ Redistributable (x86), the most likely cause. The
+          launcher can download it from Microsoft and install it. Windows will ask for your permission.
+        </p>
+        <div class="mt-3 flex gap-2">
+          <button
+            class="title rounded bg-accent px-4 py-1.5 text-[12px] !text-white hover:brightness-125 disabled:opacity-60"
+            disabled={data.redist === "installing"}
+            onclick={() => data.installRedist()}>{data.redist === "installing" ? "Installing…" : "Install it"}</button
+          >
+          {#if data.redist === "needed"}
+            <button class="title rounded border border-edge px-4 py-1.5 text-[12px]" onclick={() => (data.redist = "")}>Not now</button>
+          {/if}
+        </div>
+      </div>
+    {/if}
+
     {#if data.copyBytes > 0}
       <div class="mb-4 rounded-md border border-edge bg-panel/95 p-4" role="alertdialog" aria-label="Copy game archives">
         <p class="text-[13px] text-title">
@@ -296,7 +317,7 @@
 
         <button
           class="title h-12 min-w-56 shrink-0 whitespace-nowrap rounded-[3px] bg-accent px-8 text-[15px] tracking-wide !text-white shadow-[0_0_24px_rgba(0,0,0,0.5)] transition hover:brightness-110 disabled:opacity-60 disabled:hover:brightness-100"
-          disabled={!action || action.disabled || data.busy !== "" || data.checking || loggingIn}
+          disabled={!action || action.disabled || data.busy !== "" || data.redist === "installing" || data.checking || loggingIn}
           onclick={() => action?.run()}
         >
           {#if data.busy === "updating"}

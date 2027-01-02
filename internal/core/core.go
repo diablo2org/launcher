@@ -63,6 +63,9 @@ type Manager struct {
 	// perf sends D2R clients' performance logs to servers that take them.
 	perf perfLogs
 
+	// missingDLL holds the servers whose last start failed over a missing DLL.
+	missingDLL map[string]bool
+
 	// partSizes are the manifests last read for the first install's list of
 	// parts, by server and then URL.
 	partSizes map[string]map[string]*spec.Manifest
@@ -1243,5 +1246,7 @@ func (m *Manager) Play(ctx context.Context, id string) error {
 		}
 	}
 
-	return m.launcher.Launch(ctx, base, dir, p, c, delay)
+	err = m.launcher.Launch(ctx, base, dir, p, c, delay)
+	m.noteMissingDLL(id, err)
+	return err
 }

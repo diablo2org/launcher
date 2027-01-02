@@ -683,7 +683,11 @@ The launcher starts the game like this:
 4. It starts `exe` with the working folder set to the server folder.
 5. It waits the player's launch delay before the next box, then releases the lock.
 
-The launcher does not need, and does not request, administrator rights.
+The launcher does not need administrator rights. Windows asks for them only when
+the player does something that does: installing into a folder they can't write
+to, or, after the game failed to start over a missing DLL and Microsoft's Visual
+C++ Redistributable (x86) isn't installed, agreeing to install it. The launcher
+downloads that from Microsoft and runs it only if Microsoft signed it.
 
 ### 7.1 macOS and Linux
 

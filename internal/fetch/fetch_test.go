@@ -454,3 +454,31 @@ func TestPostBearer(t *testing.T) {
 		t.Errorf("Post without a token = %v", err)
 	}
 }
+
+func TestUnpinned(t *testing.T) {
+	srv, c := server(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/away" {
+			http.Redirect(w, r, "https://elsewhere.test/x", http.StatusFound)
+			return
+		}
+		w.Write([]byte("0123456789"))
+	})
+	dest := filepath.Join(t.TempDir(), "x")
+	ctx := context.Background()
+
+	if err := c.Unpinned(ctx, srv.URL+"/away", dest, 10); !errors.Is(err, ErrNotAllowed) {
+		t.Errorf("a redirect to another host: %v", err)
+	}
+	if err := c.Unpinned(ctx, srv.URL+"/x", dest, 9); err == nil {
+		t.Error("a file over the limit was accepted")
+	}
+	if _, err := os.Stat(dest); err == nil {
+		t.Error("a refused download was left behind")
+	}
+	if err := c.Unpinned(ctx, srv.URL+"/x", dest, 10); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(dest); string(b) != "0123456789" {
+		t.Errorf("got %q", b)
+	}
+}

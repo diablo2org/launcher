@@ -117,7 +117,9 @@ type harness struct {
 	store   *store.Store
 	listing string
 	started []launch.Box
-	profile map[string]interface{}
+	// startErr is what starting a box returns.
+	startErr error
+	profile  map[string]interface{}
 }
 
 // list writes the profile into the listing, as a merged pull request would.
@@ -189,7 +191,7 @@ func newHarness(t *testing.T) *harness {
 
 	l := launch.New(&fakeRegistry{values: map[string]string{}}, func(b launch.Box) error {
 		h.started = append(h.started, b)
-		return nil
+		return h.startErr
 	})
 
 	var err error

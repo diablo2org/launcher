@@ -381,6 +381,41 @@ func (c *Client) File(ctx context.Context, rawURL, dest string, size int64, sha 
 	return nil
 }
 
+// Unpinned downloads rawURL to dest, which must not exist yet, when neither
+// its size nor its hash is known beforehand. The caller has to check what
+// arrived some other way, such as by its signature, before using it. On any
+// failure, or past limit bytes, dest is removed.
+func (c *Client) Unpinned(ctx context.Context, rawURL, dest string, limit int64) (err error) {
+	resp, err := c.get(ctx, rawURL)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	f, err := os.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+		if err != nil {
+			os.Remove(dest)
+		}
+	}()
+
+	n, err := io.Copy(f, io.LimitReader(resp.Body, limit+1))
+	if err != nil {
+		return fmt.Errorf("%s: %w", shown(rawURL), err)
+	}
+	if n > limit {
+		return fmt.Errorf("%s: larger than %d bytes", shown(rawURL), limit)
+	}
+
+	return nil
+}
+
 // Resume downloads rawURL to dest like File, but carries on from a partial
 // download already at dest, such as one cut short or cancelled earlier, by
 // asking the server for only the rest. A transfer that fails part way leaves
